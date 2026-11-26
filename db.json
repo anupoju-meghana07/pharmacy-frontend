@@ -11,6 +11,24 @@
       "email": "anupojumeghana07@gmail.com",
       "password": "Megha@123",
       "id": "iD8kwWSKu2Q"
+    },
+    {
+      "name": "Meghana Anupoju",
+      "email": "anupojumeghana07@gmail.com",
+      "password": "Megha@123",
+      "id": "TaX4_ptfCdw"
+    },
+    {
+      "name": "Meghana Anupoju",
+      "email": "anupojumeghana07@gmail.com",
+      "password": "Megha@123",
+      "id": "JmUK9e2rU0s"
+    },
+    {
+      "name": "Megha",
+      "email": "anupojumeghana07@gmail.com",
+      "password": "Megha@123",
+      "id": "7pZ5xLhQytk"
     }
   ],
   "medicines": [
@@ -218,13 +236,6 @@
       "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRaHJLm_jol23rx6a9Z-4njIsUYy612TfQvr5-9OonP2w&s=10",
       "description": "Prevent Migraine",
       "id": "DsM_BLjRXu0"
-    },
-    {
-      "name": "Dolo 650",
-      "brand": "",
-      "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTwvdPbO_j-Jmtpdo2fLZJYM0f49mdBuUHCp7zUPfoAXQ&s=10",
-      "description": "Usefull for body pains and fever",
-      "id": "Cw72Yb_06U8"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

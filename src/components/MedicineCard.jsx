@@ -26,9 +26,11 @@ function MedicineCard({ medicine, onDelete }) {
         <Link className="edit-btn" to={`/edit-medicine/${medicine.id}`}>
           Edit
         </Link>
-        <button className="delete-btn" onClick={() => onDelete(medicine.id)}>
-          Delete
-        </button>
+        {onDelete && (
+          <button className="delete-btn" onClick={() => onDelete(medicine.id)}>
+            Delete
+          </button>
+        )}
       </div>
 
       <button className="favorites-btn" onClick={handleFavorites}>
