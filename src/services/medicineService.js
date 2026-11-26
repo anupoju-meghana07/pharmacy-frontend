@@ -2,16 +2,38 @@ import api from "./api";
 import medicinesData from "../data/medicinesData";
 
 const STORAGE_KEY = "pharma_medicines";
+const VERSION_KEY = "pharma_medicines_v2";
 
-// Initialize localStorage with default medicines if empty
+// Initialize localStorage with default medicines or upgrade image URLs
 export function initMedicines() {
   try {
+    const isV2 = localStorage.getItem(VERSION_KEY) === "true";
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored || JSON.parse(stored).length === 0) {
+
+    if (!stored || !isV2) {
+      // Overwrite/update with fresh accurate medical package images
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(medicinesData));
+      localStorage.setItem(VERSION_KEY, "true");
+      return medicinesData;
+    }
+
+    const parsed = JSON.parse(stored);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(medicinesData));
       return medicinesData;
     }
-    return JSON.parse(stored);
+
+    // Refresh default items with latest authentic images
+    const updated = parsed.map((item) => {
+      const match = medicinesData.find((m) => String(m.id) === String(item.id));
+      if (match && match.image) {
+        return { ...item, image: match.image, brand: item.brand || match.brand };
+      }
+      return item;
+    });
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    return updated;
   } catch {
     return medicinesData;
   }
@@ -35,7 +57,6 @@ export async function fetchAllMedicines() {
       return merged;
     }
   } catch (err) {
-    // API is offline or unreachable (e.g., hosted on Netlify without backend)
     console.warn("Backend API not reachable; serving stored pharmacy catalog:", err.message);
   }
 
