@@ -1,87 +1,60 @@
 import { useState } from "react";
-import api from "../services/api";
 import { useNavigate, Link } from "react-router-dom";
+import { loginUser } from "../services/authService";
 
 function Login() {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-
-    // Check if credentials match quick demo roles
-    if (cleanEmail === "admin@pharma.com" && (password === "admin123" || password.length >= 4)) {
-      const adminUser = { name: "Pharmacy Admin", email: "admin@pharma.com", role: "admin" };
-      localStorage.setItem("user", JSON.stringify(adminUser));
-      localStorage.setItem("userRole", "admin");
-      localStorage.setItem("isAdmin", "true");
-      localStorage.setItem("isLoggedIn", "true");
-      window.dispatchEvent(new Event("authChange"));
-      alert("Logged in as Administrator (Full access to Add, Edit, Delete medicines).");
-      navigate("/medicines");
-      return;
-    }
-
-    if (cleanEmail === "user@pharma.com" && (password === "user123" || password.length >= 4)) {
-      const customerUser = { name: "Customer", email: "user@pharma.com", role: "user" };
-      localStorage.setItem("user", JSON.stringify(customerUser));
-      localStorage.setItem("userRole", "user");
-      localStorage.setItem("isAdmin", "false");
-      localStorage.setItem("isLoggedIn", "true");
-      window.dispatchEvent(new Event("authChange"));
-      alert("Logged in as Customer (Browse, Wishlist & View medicines).");
-      navigate("/medicines");
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      alert("Please enter both email and password.");
       return;
     }
 
     try {
-      const response = await api.get(
-        `/users?email=${encodeURIComponent(cleanEmail)}&password=${encodeURIComponent(password)}`
-      );
+      setIsSubmitting(true);
+      const user = await loginUser(cleanEmail, password);
 
-      let loggedUser = null;
-      if (response.data && response.data.length > 0) {
-        loggedUser = response.data[0];
-      } else {
-        const allUsers = await api.get("/users");
-        const found = allUsers.data.find(
-          (u) =>
-            u.email &&
-            u.email.toLowerCase() === cleanEmail &&
-            u.password === password
-        );
-        if (found) loggedUser = found;
-      }
+      if (user) {
+        const isAdmin =
+          user.role === "admin" ||
+          cleanEmail.toLowerCase().includes("admin") ||
+          cleanEmail.toLowerCase() === "teja@gmail.com";
 
-      if (loggedUser) {
-        const isAdminUser =
-          loggedUser.role === "admin" ||
-          cleanEmail.includes("admin") ||
-          cleanEmail === "teja@gmail.com";
+        const finalUser = {
+          ...user,
+          role: isAdmin ? "admin" : "user"
+        };
 
-        const role = isAdminUser ? "admin" : (loggedUser.role || "user");
-        loggedUser.role = role;
-
-        localStorage.setItem("user", JSON.stringify(loggedUser));
-        localStorage.setItem("userRole", role);
-        localStorage.setItem("isAdmin", isAdminUser ? "true" : "false");
+        localStorage.setItem("user", JSON.stringify(finalUser));
+        localStorage.setItem("userRole", finalUser.role);
+        localStorage.setItem("isAdmin", isAdmin ? "true" : "false");
         localStorage.setItem("isLoggedIn", "true");
+
         window.dispatchEvent(new Event("authChange"));
 
         alert(
-          isAdminUser
-            ? "Logged in as Administrator (Full access to Add, Edit, Delete medicines)."
-            : "Logged in as Customer (Browse, Wishlist & View medicines)."
+          isAdmin
+            ? "👑 Logged in as Administrator (Full access to Admin Panel, Add, Edit & Delete medicines)."
+            : `👤 Welcome back, ${finalUser.name}! Logged in as Customer.`
         );
-        navigate("/medicines");
+
+        navigate(isAdmin ? "/admin" : "/medicines");
       } else {
-        alert("Invalid Credentials! You can use the Quick Demo buttons below to log in as Admin or Customer.");
+        alert(
+          "Invalid Email or Password!\n\nTip: You can use the Quick Demo buttons below to log in instantly as Admin or Customer."
+        );
       }
-    } catch (error) {
-      console.error(error);
-      alert("Login failed. Please check your backend connection.");
+    } catch (err) {
+      console.error(err);
+      alert("Login encountered an error. Please try using Quick Demo.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
@@ -95,68 +68,80 @@ function Login() {
     setPassword("user123");
   }
 
+  function handleFillMegha() {
+    setEmail("anupojumeghana07@gmail.com");
+    setPassword("Megha@123");
+  }
+
   return (
     <div className="auth-container">
       <div className="auth-card">
         <h1>Welcome Back</h1>
-        <p style={{ textAlign: "center", color: "#64748b", marginBottom: "20px", fontSize: "14px" }}>
-          Log in to manage medicines, view prescriptions, and access inventory.
+        <p style={{ marginTop: 0, marginBottom: "20px", color: "#64748b", fontSize: "14px" }}>
+          Log in to manage your medical prescriptions, view wishlist, or access admin controls.
         </p>
 
         <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: "16px" }}>
-            <label style={{ display: "block", marginBottom: "6px", fontSize: "13px", fontWeight: "700", color: "#334155" }}>
-              Email Address
-            </label>
-            <input
-              type="email"
-              placeholder="e.g. admin@pharma.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
+          <label style={{ display: "block", textAlign: "left", fontSize: "13px", fontWeight: "700", marginBottom: "4px" }}>
+            Email Address
+          </label>
+          <input
+            type="email"
+            placeholder="Enter your email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
 
-          <div style={{ marginBottom: "20px" }}>
-            <label style={{ display: "block", marginBottom: "6px", fontSize: "13px", fontWeight: "700", color: "#334155" }}>
-              Password
-            </label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
+          <label style={{ display: "block", textAlign: "left", fontSize: "13px", fontWeight: "700", marginBottom: "4px" }}>
+            Password
+          </label>
+          <input
+            type="password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
 
-          <button type="submit" className="auth-btn">
-            Log In
+          <button type="submit" className="auth-btn" disabled={isSubmitting}>
+            {isSubmitting ? "Logging In..." : "Log In"}
           </button>
+        </form>
 
-          {/* Quick Demo Fill Buttons (From Reference Project) */}
+        <p style={{ marginTop: "18px" }}>
+          Don't have an account? <Link to="/register" style={{ color: "#059669", fontWeight: "700" }}>Register here</Link>
+        </p>
+
+        {/* Demo Roles Shortcut Group */}
+        <div style={{ marginTop: "24px", paddingTop: "18px", borderTop: "1px solid #e2e8f0" }}>
+          <p style={{ fontSize: "12px", fontWeight: "800", textTransform: "uppercase", color: "#94a3b8", letterSpacing: "0.5px", marginBottom: "10px" }}>
+            ⚡ 1-Click Demo Logins
+          </p>
           <div className="demo-roles-group">
             <button
               type="button"
               className="demo-account-btn admin-demo"
               onClick={handleFillAdmin}
             >
-              👑 Fill Admin (admin@pharma.com)
+              👑 Fill Admin (admin@pharma.com / admin123)
             </button>
-
             <button
               type="button"
               className="demo-account-btn customer-demo"
               onClick={handleFillCustomer}
             >
-              👤 Fill Customer (user@pharma.com)
+              👤 Fill Customer (user@pharma.com / user123)
+            </button>
+            <button
+              type="button"
+              className="demo-account-btn customer-demo"
+              onClick={handleFillMegha}
+            >
+              👤 Fill Megha (anupojumeghana07@gmail.com / Megha@123)
             </button>
           </div>
-        </form>
-
-        <p style={{ marginTop: "20px", textAlign: "center", fontSize: "14px" }}>
-          Don't have an account? <Link to="/register">Create an account</Link>
-        </p>
+        </div>
       </div>
     </div>
   );
