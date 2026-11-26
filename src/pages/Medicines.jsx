@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import api from "../services/api";
+import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
 import MedicineCard from "../components/MedicineCard";
 import { Link } from "react-router-dom";
 
@@ -20,8 +20,8 @@ function Medicines() {
 
   async function getMedicines() {
     try {
-      const response = await api.get("/medicines");
-      setMedicines(response.data);
+      const data = await fetchAllMedicines();
+      setMedicines(data);
     } catch (error) {
       console.log(error);
     }
@@ -30,8 +30,8 @@ function Medicines() {
   async function deleteMedicine(id) {
     if (window.confirm("Are you sure you want to delete this medicine?")) {
       try {
-        await api.delete(`/medicines/${id}`);
-        setMedicines(medicines.filter((medicine) => medicine.id !== id));
+        await removeMedicine(id);
+        setMedicines((prev) => prev.filter((medicine) => String(medicine.id) !== String(id)));
       } catch (error) {
         console.error(error);
         alert("Failed to delete medicine.");
@@ -42,7 +42,8 @@ function Medicines() {
   // Filter logic
   const filteredMedicines = medicines.filter((medicine) => {
     const searchMatch = medicine.name
-      ? medicine.name.toLowerCase().includes(search.toLowerCase())
+      ? medicine.name.toLowerCase().includes(search.toLowerCase()) ||
+        (medicine.brand && medicine.brand.toLowerCase().includes(search.toLowerCase()))
       : false;
 
     const categoryMatch =

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import api from "../services/api";
+import { fetchAllMedicines } from "../services/medicineService";
 import MedicineCard from "../components/MedicineCard.jsx";
 
 function Home() {
@@ -10,9 +10,9 @@ function Home() {
   useEffect(() => {
     async function loadMedicines() {
       try {
-        const response = await api.get("/medicines");
-        if (response.data && response.data.length > 0) {
-          setFeaturedMedicines(response.data.slice(0, 4));
+        const data = await fetchAllMedicines();
+        if (data && data.length > 0) {
+          setFeaturedMedicines(data.slice(0, 4));
         }
       } catch (error) {
         console.error("Could not load featured medicines for home page:", error);

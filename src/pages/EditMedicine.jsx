@@ -1,8 +1,6 @@
-import { useEffect } from "react";
-import { useState } from "react";
-import { useParams } from "react-router-dom";
-import { useNavigate } from "react-router-dom";
-import api from "../services/api";
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { fetchMedicineById, editMedicine } from "../services/medicineService";
 
 function EditMedicine() {
   const { id } = useParams();
@@ -12,16 +10,21 @@ function EditMedicine() {
     name: "",
     brand: "",
     image: "",
-    description: ""
+    description: "",
+    category: "Pain Relief",
+    price: 30,
+    stock: 50
   });
 
   useEffect(() => {
     getMedicine();
-  }, []);
+  }, [id]);
 
   async function getMedicine() {
-    const response = await api.get(`/medicines/${id}`);
-    setFormData(response.data);
+    const data = await fetchMedicineById(id);
+    if (data) {
+      setFormData(data);
+    }
   }
 
   function handleChange(e) {
@@ -33,20 +36,48 @@ function EditMedicine() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    await api.put(`/medicines/${id}`, formData);
+    await editMedicine(id, formData);
+    alert(`Medicine "${formData.name}" updated successfully! ✏️`);
     navigate("/medicines");
   }
 
   return (
     <div className="form-container">
+      <h2 style={{ textAlign: "center", marginBottom: "20px" }}>✏️ Edit Medicine Details</h2>
       <form onSubmit={handleSubmit}>
-        <input type="text" name="name" value={formData.name} onChange={handleChange} />
-        <input type="text" name="brand" value={formData.brand} onChange={handleChange} />
-        <input type="text" name="image" value={formData.image} onChange={handleChange} />
-        <textarea name="description" value={formData.description} onChange={handleChange} />
-        <button className="submit-btn">Update Medicine</button>
+        <label>Medicine Name</label>
+        <input type="text" name="name" value={formData.name || ""} onChange={handleChange} required />
+
+        <label>Brand</label>
+        <input type="text" name="brand" value={formData.brand || ""} onChange={handleChange} required />
+
+        <label>Category</label>
+        <select name="category" value={formData.category || "Pain Relief"} onChange={handleChange} style={{ padding: "10px", width: "100%", marginBottom: "12px", borderRadius: "8px", border: "1px solid #cbd5e1" }}>
+          <option value="Pain Relief">Pain Relief</option>
+          <option value="Vitamins">Vitamins</option>
+          <option value="Cough and Cold">Cough and Cold</option>
+          <option value="Digestive Health">Digestive Health</option>
+          <option value="Allergy">Allergy</option>
+          <option value="Personal Care">Personal Care</option>
+          <option value="Hydration">Hydration</option>
+        </select>
+
+        <label>Unit Price (₹)</label>
+        <input type="number" name="price" value={formData.price || 0} onChange={handleChange} required />
+
+        <label>Stock Units</label>
+        <input type="number" name="stock" value={formData.stock || 0} onChange={handleChange} />
+
+        <label>Image URL</label>
+        <input type="text" name="image" value={formData.image || ""} onChange={handleChange} />
+
+        <label>Description</label>
+        <textarea name="description" value={formData.description || ""} onChange={handleChange} rows="4" />
+
+        <button type="submit" className="submit-btn">Update Medicine</button>
       </form>
     </div>
   );
 }
+
 export default EditMedicine;

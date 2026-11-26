@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import api from "../services/api";
+import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
 
 function AdminPanel() {
   const navigate = useNavigate();
@@ -26,8 +26,8 @@ function AdminPanel() {
   async function fetchMedicines() {
     try {
       setLoading(true);
-      const res = await api.get("/medicines");
-      setMedicines(res.data || []);
+      const data = await fetchAllMedicines();
+      setMedicines(data || []);
     } catch (err) {
       console.error("Failed to fetch medicines for admin panel:", err);
     } finally {
@@ -40,12 +40,12 @@ function AdminPanel() {
     if (!confirmed) return;
 
     try {
-      await api.delete(`/medicines/${id}`);
-      setMedicines((prev) => prev.filter((m) => m.id !== id));
+      await removeMedicine(id);
+      setMedicines((prev) => prev.filter((m) => String(m.id) !== String(id)));
       alert(`Medicine "${name}" has been deleted successfully! 🗑️`);
     } catch (err) {
       console.error("Error deleting medicine:", err);
-      alert("Failed to delete medicine. Please make sure the backend server is running.");
+      alert("Failed to delete medicine.");
     }
   }
 
@@ -80,7 +80,7 @@ function AdminPanel() {
     return matchesSearch && matchesCat;
   });
 
-  const categories = ["All", "Pain Relief", "Vitamins", "Cough and Cold", "Digestive Health", "Antibiotics"];
+  const categories = ["All", "Pain Relief", "Vitamins", "Cough and Cold", "Digestive Health", "Allergy", "Personal Care", "Hydration"];
 
   return (
     <div className="admin-page-container">
@@ -234,7 +234,7 @@ function AdminPanel() {
                             {m.name}
                           </Link>
                           <span className="med-table-strength">
-                            {m.dosage || "Clinical formulation"}
+                            {m.strength || m.dosage || "Clinical formulation"}
                           </span>
                         </div>
                       </div>

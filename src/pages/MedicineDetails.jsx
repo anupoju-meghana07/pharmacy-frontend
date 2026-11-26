@@ -1,7 +1,7 @@
 import { useParams, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import api from "../services/api";
+import { fetchMedicineById } from "../services/medicineService";
 import { addFavorite, removeFavorite } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
@@ -27,8 +27,8 @@ function MedicineDetails() {
 
   async function getMedicine() {
     try {
-      const response = await api.get(`/medicines/${id}`);
-      setMedicine(response.data);
+      const data = await fetchMedicineById(id);
+      setMedicine(data);
     } catch (error) {
       console.log(error);
     }
