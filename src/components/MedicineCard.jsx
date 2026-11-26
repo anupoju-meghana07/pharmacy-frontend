@@ -5,6 +5,10 @@ import { addFavorites } from "../features/wishlistSlice";
 function MedicineCard({ medicine, onDelete }) {
   const dispatch = useDispatch();
 
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const userRole = localStorage.getItem("userRole") || (user && user.role) || "user";
+  const isAdmin = userRole === "admin" || localStorage.getItem("isAdmin") === "true";
+
   function handleFavorites() {
     dispatch(addFavorites(medicine));
   }
@@ -23,13 +27,23 @@ function MedicineCard({ medicine, onDelete }) {
         <Link className="view-btn" to={`/medicines/${medicine.id}`}>
           View Details
         </Link>
-        <Link className="edit-btn" to={`/edit-medicine/${medicine.id}`}>
-          Edit
-        </Link>
-        {onDelete && (
-          <button className="delete-btn" onClick={() => onDelete(medicine.id)}>
-            Delete
-          </button>
+
+        {/* Admin only actions */}
+        {isAdmin && (
+          <>
+            <Link className="edit-btn" to={`/edit-medicine/${medicine.id}`} title="Admin: Edit medicine">
+              Edit
+            </Link>
+            {onDelete && (
+              <button
+                className="delete-btn"
+                onClick={() => onDelete(medicine.id)}
+                title="Admin: Delete medicine"
+              >
+                Delete
+              </button>
+            )}
+          </>
         )}
       </div>
 

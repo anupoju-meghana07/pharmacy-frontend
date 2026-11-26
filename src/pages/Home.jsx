@@ -200,58 +200,6 @@ function Home() {
           </div>
         </div>
       </section>
-
-      {/* Customer Testimonials */}
-      <section className="testimonials-section">
-        <div className="section-header-centered">
-          <span className="section-subtitle">Real Experiences</span>
-          <h2 className="section-title">Trusted by 25,000+ Happy Families</h2>
-        </div>
-
-        <div className="testimonials-grid">
-          <div className="testimonial-card">
-            <div className="testi-rating">⭐⭐⭐⭐⭐</div>
-            <p className="testi-text">
-              "PharmaCare made getting my mother's monthly prescription so seamless. Dolo 650 and Digene arrived within 2 hours, perfectly packaged with fresh expiry dates!"
-            </p>
-            <div className="testi-author">
-              <div className="author-avatar">AM</div>
-              <div>
-                <h4>Aanya Malhotra</h4>
-                <span>Verified Patient • Mumbai</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="testimonial-card">
-            <div className="testi-rating">⭐⭐⭐⭐⭐</div>
-            <p className="testi-text">
-              "Super fast search and filter options! I found my specific multivitamin instantly and paid with UPI. Genuine medicine and prompt support."
-            </p>
-            <div className="testi-author">
-              <div className="author-avatar">RS</div>
-              <div>
-                <h4>Rahul Sharma</h4>
-                <span>Verified Patient • Bengaluru</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="testimonial-card">
-            <div className="testi-rating">⭐⭐⭐⭐⭐</div>
-            <p className="testi-text">
-              "The coupon code PHARMA20 saved me a significant amount on our family first-aid refill. Outstanding platform and very courteous pharmacists!"
-            </p>
-            <div className="testi-author">
-              <div className="author-avatar">PK</div>
-              <div>
-                <h4>Pooja Kulkarni</h4>
-                <span>Verified Patient • Hyderabad</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

@@ -10,6 +10,10 @@ function Medicines() {
   const [priceRange, setPriceRange] = useState("All");
   const [sort, setSort] = useState("");
 
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const userRole = localStorage.getItem("userRole") || (user && user.role) || "user";
+  const isAdmin = userRole === "admin" || localStorage.getItem("isAdmin") === "true";
+
   useEffect(() => {
     getMedicines();
   }, []);
@@ -87,9 +91,11 @@ function Medicines() {
         }}
       >
         <h1>Available Medicines</h1>
-        <Link to="/add-medicine" className="add-btn" style={{ marginBottom: 0 }}>
-          + Add Medicine
-        </Link>
+        {isAdmin && (
+          <Link to="/add-medicine" className="add-btn" style={{ marginBottom: 0 }}>
+            + Add Medicine
+          </Link>
+        )}
       </div>
 
       <div className="filters">

@@ -19,7 +19,7 @@ function AppRoutes() {
       <Route
         path="/add-medicine"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute adminOnly={true}>
             <AddMedicine />
           </ProtectedRoute>
         }
@@ -27,7 +27,7 @@ function AppRoutes() {
       <Route
         path="/edit-medicine/:id"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute adminOnly={true}>
             <EditMedicine />
           </ProtectedRoute>
         }

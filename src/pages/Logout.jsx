@@ -6,8 +6,11 @@ function Logout() {
 
   useEffect(() => {
     localStorage.removeItem("user");
+    localStorage.removeItem("userRole");
+    localStorage.removeItem("isAdmin");
+    localStorage.removeItem("isLoggedIn");
+    window.dispatchEvent(new Event("authChange"));
     navigate("/login");
-    window.location.reload();
   }, [navigate]);
 
   return null;

@@ -1,10 +1,32 @@
 import { Link, useLocation } from "react-router-dom";
+import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
 
 function Navbar() {
   const location = useLocation();
-  const user = JSON.parse(localStorage.getItem("user"));
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user") || "null"));
+  const [isAdmin, setIsAdmin] = useState(
+    () => localStorage.getItem("userRole") === "admin" || localStorage.getItem("isAdmin") === "true"
+  );
+
   const favorites = useSelector((state) => state.favorites || []);
+
+  useEffect(() => {
+    function updateAuth() {
+      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+      const role = localStorage.getItem("userRole") || (storedUser && storedUser.role) || "user";
+      setUser(storedUser);
+      setIsAdmin(role === "admin" || localStorage.getItem("isAdmin") === "true");
+    }
+
+    window.addEventListener("authChange", updateAuth);
+    window.addEventListener("storage", updateAuth);
+
+    return () => {
+      window.removeEventListener("authChange", updateAuth);
+      window.removeEventListener("storage", updateAuth);
+    };
+  }, []);
 
   const isActive = (path) => location.pathname === path;
 
@@ -46,7 +68,8 @@ function Navbar() {
             )}
           </Link>
 
-          {user && (
+          {/* Admin only action in Navbar */}
+          {isAdmin && (
             <Link
               to="/add-medicine"
               className={`nav-link-item nav-admin-link ${
@@ -71,8 +94,8 @@ function Navbar() {
             </>
           ) : (
             <div className="nav-user-logged">
-              <span className="nav-user-greeting">
-                👋 Hello, <strong>{user.name}</strong>
+              <span className={`user-email-badge ${isAdmin ? "admin-profile" : ""}`}>
+                {isAdmin ? `👑 Admin (${user.name})` : `👤 ${user.name}`}
               </span>
               <Link to="/logout" className="nav-btn-logout">
                 Logout

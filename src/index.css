@@ -1013,6 +1013,63 @@ button, input, select, textarea {
   font-weight: 700;
 }
 
+/* Demo Roles Buttons */
+.demo-roles-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.demo-account-btn {
+  width: 100%;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid var(--primary-border);
+}
+
+.demo-account-btn.admin-demo {
+  background: var(--primary-light);
+  color: var(--primary-dark);
+}
+
+.demo-account-btn.admin-demo:hover {
+  background: #d1fae5;
+  border-color: var(--primary);
+}
+
+.demo-account-btn.customer-demo {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.demo-account-btn.customer-demo:hover {
+  background: #e2e8f0;
+}
+
+/* User & Admin Profile Badges in Navbar */
+.user-email-badge {
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ecfdf5;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.user-email-badge.admin-profile {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  border: 1px solid #fbbf24;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.3);
+}
+
 /* ==========================================================================
    WISHLIST / FAVORITES PAGE
    ========================================================================== */
@@ -1097,199 +1154,4 @@ button, input, select, textarea {
   border: 1px solid var(--border-subtle);
 }
 
-/* ==========================================================================
-   FOOTER (Professional Healthcare Standards)
-   ========================================================================== */
-.site-footer {
-  background: #0f172a;
-  color: #cbd5e1;
-  margin-top: auto;
-  padding-top: 45px;
-}
 
-.footer-top-banner {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 20px;
-  max-width: 1240px;
-  margin: 0 auto 40px;
-  padding: 0 20px 30px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.footer-perk-item {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-}
-
-.perk-icon {
-  font-size: 28px;
-}
-
-.footer-perk-item h4 {
-  color: white;
-  font-size: 15px;
-  margin-bottom: 2px;
-  font-weight: 700;
-}
-
-.footer-perk-item p {
-  font-size: 12px;
-  color: #94a3b8;
-}
-
-.footer-main {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 2fr;
-  gap: 40px;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 0 20px 45px;
-}
-
-.footer-col h2,
-.footer-col h3 {
-  color: white;
-  margin-bottom: 16px;
-  font-size: 17px;
-  font-weight: 800;
-}
-
-.footer-col.brand-col h2 {
-  font-size: 24px;
-  color: #34d399;
-}
-
-.footer-desc {
-  font-size: 13px;
-  line-height: 1.6;
-  color: #94a3b8;
-  margin-bottom: 18px;
-}
-
-.social-links-row {
-  display: flex;
-  gap: 10px;
-}
-
-.social-circle {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: 0.2s;
-  font-size: 15px;
-}
-
-.social-circle:hover {
-  background: var(--primary);
-  color: white;
-}
-
-.footer-col ul {
-  list-style: none;
-  padding: 0;
-}
-
-.footer-col li {
-  margin-bottom: 10px;
-  font-size: 14px;
-}
-
-.footer-col a {
-  color: #94a3b8;
-  transition: 0.2s;
-}
-
-.footer-col a:hover {
-  color: #34d399;
-  text-decoration: underline;
-}
-
-.footer-newsletter-form {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-  margin-bottom: 8px;
-}
-
-.footer-newsletter-form input {
-  flex: 1;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.06);
-  color: white;
-  font-size: 13px;
-  outline: none;
-}
-
-.footer-newsletter-form button {
-  padding: 10px 18px;
-  background: var(--primary);
-  color: white;
-  border: none;
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  cursor: pointer;
-  transition: 0.2s;
-}
-
-.footer-newsletter-form button:hover {
-  background: var(--primary-hover);
-}
-
-.security-tagline {
-  font-size: 11px;
-  color: #64748b;
-}
-
-.footer-bottom {
-  background: #090d16;
-  padding: 20px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: #64748b;
-  flex-wrap: wrap;
-  gap: 15px;
-}
-
-.payment-badges-row {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.pay-badge {
-  background: rgba(255, 255, 255, 0.05);
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 11px;
-  color: #cbd5e1;
-}
-
-@media (max-width: 900px) {
-  .footer-main {
-    grid-template-columns: 1fr 1fr;
-    gap: 30px;
-  }
-}
-
-@media (max-width: 600px) {
-  .footer-main {
-    grid-template-columns: 1fr;
-  }
-  .hero-headline {
-    font-size: 30px;
-  }
-  .hero-content {
-    padding: 35px 20px;
-  }
-}

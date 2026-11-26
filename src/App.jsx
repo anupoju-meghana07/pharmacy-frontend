@@ -1,5 +1,4 @@
 import Navbar from "./components/Navbar";
-import Footer from "./components/Footer";
 import AppRoutes from "./routes/AppRoutes";
 
 function App() {
@@ -10,8 +9,6 @@ function App() {
       <main className="main-content-area">
         <AppRoutes />
       </main>
-
-      <Footer />
     </div>
   );
 }
