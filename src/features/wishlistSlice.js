@@ -1,40 +1,37 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-const initialFavorites = (() => {
+const loadWishlist = () => {
   try {
-    const saved = localStorage.getItem("favorites");
+    const saved = localStorage.getItem("wishlist");
     return saved ? JSON.parse(saved) : [];
-  } catch (e) {
+  } catch {
     return [];
   }
-})();
+};
 
-const favoritesSlice = createSlice({
-  name: "favorites",
-  initialState: initialFavorites,
+const wishlistSlice = createSlice({
+  name: "wishlist",
+  initialState: loadWishlist(),
   reducers: {
-    addFavorites: (state, action) => {
+    addWishlist: (state, action) => {
       const exists = state.find(
-        (medicine) => String(medicine.id) === String(action.payload.id)
+        (med) => String(med.id) === String(action.payload.id)
       );
       if (!exists) {
         state.push(action.payload);
         try {
-          localStorage.setItem("favorites", JSON.stringify(state));
+          localStorage.setItem("wishlist", JSON.stringify(state));
         } catch (e) {
           console.error(e);
         }
-        alert("Added to favorites");
-      } else {
-        alert("Medicine already in favorites");
       }
     },
-    removeFavorites: (state, action) => {
+    removeWishlist: (state, action) => {
       const updated = state.filter(
-        (medicine) => String(medicine.id) !== String(action.payload)
+        (med) => String(med.id) !== String(action.payload)
       );
       try {
-        localStorage.setItem("favorites", JSON.stringify(updated));
+        localStorage.setItem("wishlist", JSON.stringify(updated));
       } catch (e) {
         console.error(e);
       }
@@ -43,5 +40,6 @@ const favoritesSlice = createSlice({
   }
 });
 
-export const { addFavorites, removeFavorites } = favoritesSlice.actions;
-export default favoritesSlice.reducer;
+export const { addWishlist, removeWishlist } = wishlistSlice.actions;
+
+export default wishlistSlice.reducer;

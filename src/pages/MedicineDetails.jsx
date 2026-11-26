@@ -1,14 +1,29 @@
-import { useParams } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import api from "../services/api";
+import { addFavorite, removeFavorite } from "../features/favoritesSlice";
+import { addWishlist, removeWishlist } from "../features/wishlistSlice";
+import { addToCart } from "../features/cartSlice";
 
 function MedicineDetails() {
   const { id } = useParams();
+  const dispatch = useDispatch();
   const [medicine, setMedicine] = useState(null);
+
+  const favorites = useSelector((state) => state.favorites || []);
+  const wishlist = useSelector((state) => state.wishlist || []);
+
+  const isFavorite = medicine ? favorites.some((item) => String(item.id) === String(medicine.id)) : false;
+  const isWishlisted = medicine ? wishlist.some((item) => String(item.id) === String(medicine.id)) : false;
+
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+  const userRole = localStorage.getItem("userRole") || (user && user.role) || "user";
+  const isAdmin = userRole === "admin" || localStorage.getItem("isAdmin") === "true";
 
   useEffect(() => {
     getMedicine();
-  }, []);
+  }, [id]);
 
   async function getMedicine() {
     try {
@@ -19,8 +34,34 @@ function MedicineDetails() {
     }
   }
 
+  const handleAddToCart = () => {
+    if (!medicine) return;
+    dispatch(addToCart({ ...medicine, quantity: 1 }));
+    alert(`"${medicine.name}" added to your Cart! 🛒`);
+  };
+
+  const handleWishlistToggle = () => {
+    if (!medicine) return;
+    if (isWishlisted) {
+      dispatch(removeWishlist(medicine.id));
+    } else {
+      dispatch(addWishlist(medicine));
+      alert(`"${medicine.name}" saved to your Wishlist! ❤️`);
+    }
+  };
+
+  const handleFavoriteToggle = () => {
+    if (!medicine) return;
+    if (isFavorite) {
+      dispatch(removeFavorite(medicine.id));
+    } else {
+      dispatch(addFavorite(medicine));
+      alert(`"${medicine.name}" saved to your Favorites! ⭐`);
+    }
+  };
+
   if (!medicine) {
-    return <h2>Loading...</h2>;
+    return <h2 style={{ textAlign: "center", padding: "50px" }}>Loading medicine details...</h2>;
   }
 
   return (
@@ -28,6 +69,55 @@ function MedicineDetails() {
       <img src={medicine.image} alt={medicine.name} />
       <h1>{medicine.name}</h1>
       <p>{medicine.description}</p>
+
+      {/* Action Buttons: Cart, Wishlist, Favorites */}
+      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", margin: "20px 0" }}>
+        <button
+          type="button"
+          onClick={handleAddToCart}
+          className="fav-add-cart-btn"
+          style={{ padding: "12px 26px", fontSize: "15px", borderRadius: "8px" }}
+        >
+          🛒 Add to Cart
+        </button>
+
+        <button
+          type="button"
+          onClick={handleWishlistToggle}
+          className="wishlist-buy-btn"
+          style={{ padding: "12px 20px", fontSize: "14px", width: "auto", borderRadius: "8px" }}
+        >
+          {isWishlisted ? "❤️ In Wishlist" : "🤍 Save to Wishlist"}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleFavoriteToggle}
+          className="wishlist-buy-btn"
+          style={{ padding: "12px 20px", fontSize: "14px", width: "auto", borderRadius: "8px" }}
+        >
+          {isFavorite ? "⭐ In Favorites" : "☆ Add to Favorites"}
+        </button>
+
+        {isAdmin && (
+          <Link
+            to={`/edit-medicine/${medicine.id}`}
+            style={{
+              padding: "12px 20px",
+              background: "#eff6ff",
+              color: "#1d4ed8",
+              border: "1px solid #bfdbfe",
+              borderRadius: "8px",
+              fontWeight: "700",
+              fontSize: "14px",
+              display: "inline-flex",
+              alignItems: "center"
+            }}
+          >
+            ✏️ Edit Medicine
+          </Link>
+        )}
+      </div>
 
       <h3>Brand</h3>
       <p>{medicine.brand}</p>
@@ -50,26 +140,27 @@ function MedicineDetails() {
       <h3>Stock</h3>
       <p>{medicine.stock} Units Available</p>
 
-      <h3>Currency</h3>
-      <p>{medicine.currency}</p>
-
       <h3>Price</h3>
-      <p>₹ {medicine.price}</p>
+      <p style={{ fontSize: "22px", fontWeight: "800", color: "#064e3b" }}>₹ {medicine.price}</p>
 
       <h3>Rating</h3>
-      <p>{medicine.rating}</p>
+      <p>⭐ {medicine.rating || 4.5} / 5.0</p>
 
-      <h3>Highlight</h3>
-      <p>{medicine.highlight}</p>
+      {medicine.highlight && (
+        <>
+          <h3>Highlight</h3>
+          <p>{medicine.highlight}</p>
+        </>
+      )}
 
-      <h3>Key Information</h3>
+      <h3>Key Information & Clinical Instructions</h3>
       <ul>
         {medicine.features && medicine.features.length > 0 ? (
           medicine.features.map((feature, index) => (
             <li key={index}>{feature}</li>
           ))
         ) : (
-          <li>Standard pharmacy inventory item</li>
+          <li>Standard clinical pharmacy formulation item</li>
         )}
       </ul>
     </div>

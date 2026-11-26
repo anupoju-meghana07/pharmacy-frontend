@@ -7,7 +7,10 @@ import EditMedicine from "../pages/EditMedicine";
 import Register from "../pages/Register";
 import Login from "../pages/Login";
 import Logout from "../pages/Logout";
+import Favorites from "../pages/Favorites";
 import Wishlist from "../pages/Wishlist";
+import Cart from "../pages/Cart";
+import AdminPanel from "../pages/AdminPanel";
 import ProtectedRoute from "./ProtectedRoute";
 
 function AppRoutes() {
@@ -16,6 +19,20 @@ function AppRoutes() {
       <Route path="/" element={<Home />} />
       <Route path="/medicines" element={<Medicines />} />
       <Route path="/medicines/:id" element={<MedicineDetails />} />
+      
+      {/* ⭐ Favorites (Daily essentials & frequently refilled medicines) */}
+      <Route path="/favorites" element={<Favorites />} />
+
+      {/* ❤️ Wishlist (Saved for later / Planned medicine purchases) */}
+      <Route path="/wishlist" element={<Wishlist />} />
+
+      {/* 🛒 Active Shopping Cart */}
+      <Route path="/cart" element={<Cart />} />
+
+      {/* ⚙️ Dedicated Admin Dashboard */}
+      <Route path="/admin" element={<AdminPanel />} />
+
+      {/* Protected Admin-Only Medicine Management */}
       <Route
         path="/add-medicine"
         element={
@@ -32,7 +49,7 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-      <Route path="/favorites" element={<Wishlist />} />
+
       <Route path="/register" element={<Register />} />
       <Route path="/login" element={<Login />} />
       <Route path="/logout" element={<Logout />} />

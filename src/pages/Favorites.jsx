@@ -1,0 +1,99 @@
+import { useDispatch, useSelector } from "react-redux";
+import { Link } from "react-router-dom";
+import { removeFavorite } from "../features/favoritesSlice";
+import { addToCart } from "../features/cartSlice";
+
+function Favorites() {
+  const dispatch = useDispatch();
+  const favorites = useSelector((state) => state.favorites || []);
+
+  const handleAddToCart = (medicine) => {
+    dispatch(addToCart({ ...medicine, quantity: 1 }));
+    alert(`"${medicine.name}" added to your Cart! 🛒`);
+  };
+
+  return (
+    <div className="favorites-page-container">
+      <div className="favorites-header-bar">
+        <div>
+          <span className="page-subtag">Starred & Daily Essentials</span>
+          <h1>⭐ My Favorite Medicines ({favorites.length})</h1>
+          <p className="page-desc">
+            Quick-access list for your repeat prescriptions, chronic care medications, and trusted healthcare supplies.
+          </p>
+        </div>
+
+        {favorites.length > 0 && (
+          <Link to="/medicines" className="continue-browse-pill">
+            ← Browse All Medicines
+          </Link>
+        )}
+      </div>
+
+      {favorites.length === 0 ? (
+        <div className="empty-state-card">
+          <div className="empty-state-icon">⭐</div>
+          <h2>No Favorite Medicines Saved Yet</h2>
+          <p>
+            Star medicines that you or your family take regularly to easily reorder them anytime without searching.
+          </p>
+          <Link to="/medicines" className="primary-action-btn">
+            Browse Medicines Catalog
+          </Link>
+        </div>
+      ) : (
+        <div className="favorites-cards-grid">
+          {favorites.map((medicine) => (
+            <div key={medicine.id} className="fav-med-card">
+              <div className="fav-media-box">
+                <Link to={`/medicines/${medicine.id}`}>
+                  <img src={medicine.image} alt={medicine.name} />
+                </Link>
+                <button
+                  type="button"
+                  className="fav-remove-badge"
+                  onClick={() => dispatch(removeFavorite(medicine.id))}
+                  title="Remove from favorites"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="fav-body">
+                <span className="fav-category-pill">{medicine.category || "Pharmacy"}</span>
+                <h3 className="fav-med-title">
+                  <Link to={`/medicines/${medicine.id}`}>{medicine.name}</Link>
+                </h3>
+                <p className="fav-brand-text">By {medicine.brand}</p>
+                <p className="fav-rating-text">⭐ {medicine.rating || 4.5} rating</p>
+
+                <div className="fav-price-row">
+                  <span className="fav-price">₹{medicine.price}</span>
+                  <span className="fav-rx-status">✓ Clinical Verified</span>
+                </div>
+
+                <div className="fav-actions-row">
+                  <button
+                    type="button"
+                    className="fav-add-cart-btn"
+                    onClick={() => handleAddToCart(medicine)}
+                  >
+                    🛒 Add to Cart
+                  </button>
+                  <Link
+                    to={`/medicines/${medicine.id}`}
+                    className="fav-details-btn"
+                  >
+                    View Details
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default Favorites;

@@ -10,6 +10,13 @@ function Navbar() {
   );
 
   const favorites = useSelector((state) => state.favorites || []);
+  const wishlist = useSelector((state) => state.wishlist || []);
+  const cart = useSelector((state) => state.cart || []);
+
+  const totalCartItems = cart.reduce(
+    (sum, item) => sum + (item.quantity || 1),
+    0
+  );
 
   useEffect(() => {
     function updateAuth() {
@@ -58,17 +65,39 @@ function Navbar() {
             All Medicines
           </Link>
 
+          {/* Favorites (⭐ Daily Essentials) */}
           <Link
             to="/favorites"
             className={`nav-link-item ${isActive("/favorites") ? "active" : ""}`}
           >
-            Wishlist
+            ⭐ Favorites
             {favorites.length > 0 && (
               <span className="nav-counter-badge">{favorites.length}</span>
             )}
           </Link>
 
-          {/* Admin only action in Navbar */}
+          {/* Wishlist (❤️ Saved for Later) */}
+          <Link
+            to="/wishlist"
+            className={`nav-link-item ${isActive("/wishlist") ? "active" : ""}`}
+          >
+            ❤️ Wishlist
+            {wishlist.length > 0 && (
+              <span className="nav-counter-badge">{wishlist.length}</span>
+            )}
+          </Link>
+
+          {/* Admin Panel (⚙️ Full Dashboard) */}
+          <Link
+            to="/admin"
+            className={`nav-link-item ${isActive("/admin") ? "active" : ""} ${
+              isAdmin ? "nav-admin-link" : ""
+            }`}
+          >
+            ⚙️ Admin Panel
+          </Link>
+
+          {/* Admin-only Add Medicine shortcut */}
           {isAdmin && (
             <Link
               to="/add-medicine"
@@ -81,27 +110,43 @@ function Navbar() {
           )}
         </nav>
 
-        {/* User Auth Section */}
-        <div className="nav-auth-actions">
-          {!user ? (
-            <>
-              <Link to="/login" className="nav-btn-login">
-                Login
-              </Link>
-              <Link to="/register" className="nav-btn-register">
-                Register
-              </Link>
-            </>
-          ) : (
-            <div className="nav-user-logged">
-              <span className={`user-email-badge ${isAdmin ? "admin-profile" : ""}`}>
-                {isAdmin ? `👑 Admin (${user.name})` : `👤 ${user.name}`}
-              </span>
-              <Link to="/logout" className="nav-btn-logout">
-                Logout
-              </Link>
-            </div>
-          )}
+        {/* Right Actions: Cart & Auth */}
+        <div className="nav-right-actions">
+          {/* Shopping Cart Pill */}
+          <Link
+            to="/cart"
+            className={`nav-cart-pill ${isActive("/cart") ? "active" : ""}`}
+          >
+            <span className="cart-icon">🛒</span>
+            <span className="cart-text">Cart</span>
+            <span className="cart-count-bubble">{totalCartItems}</span>
+          </Link>
+
+          {/* User Auth Section */}
+          <div className="nav-auth-actions">
+            {!user ? (
+              <div className="nav-auth-buttons">
+                <Link to="/login" className="nav-btn-login">
+                  Login
+                </Link>
+                <Link to="/register" className="nav-btn-register">
+                  Register
+                </Link>
+              </div>
+            ) : (
+              <div className="nav-user-logged">
+                <span
+                  className={`user-email-badge ${isAdmin ? "admin-profile" : ""}`}
+                  title={user.email}
+                >
+                  {isAdmin ? `👑 Admin (${user.name})` : `👤 ${user.name}`}
+                </span>
+                <Link to="/logout" className="nav-btn-logout">
+                  Logout
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>
