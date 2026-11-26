@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchMedicineById } from "../services/medicineService";
@@ -8,6 +8,7 @@ import { addToCart } from "../features/cartSlice";
 
 function MedicineDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const dispatch = useDispatch();
   const [medicine, setMedicine] = useState(null);
 
@@ -40,6 +41,12 @@ function MedicineDetails() {
     alert(`"${medicine.name}" added to your Cart! 🛒`);
   };
 
+  const handleBuyNow = () => {
+    if (!medicine) return;
+    dispatch(addToCart({ ...medicine, quantity: 1 }));
+    navigate("/cart");
+  };
+
   const handleWishlistToggle = () => {
     if (!medicine) return;
     if (isWishlisted) {
@@ -70,7 +77,7 @@ function MedicineDetails() {
       <h1>{medicine.name}</h1>
       <p>{medicine.description}</p>
 
-      {/* Action Buttons: Cart, Wishlist, Favorites */}
+      {/* Action Buttons: Cart, Buy Now, Wishlist, Favorites */}
       <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", margin: "20px 0" }}>
         <button
           type="button"
@@ -79,6 +86,15 @@ function MedicineDetails() {
           style={{ padding: "12px 26px", fontSize: "15px", borderRadius: "8px" }}
         >
           🛒 Add to Cart
+        </button>
+
+        <button
+          type="button"
+          onClick={handleBuyNow}
+          className="med-buy-now-btn"
+          style={{ padding: "12px 26px", fontSize: "15px", borderRadius: "8px", border: "none" }}
+        >
+          ⚡ Buy Now
         </button>
 
         <button

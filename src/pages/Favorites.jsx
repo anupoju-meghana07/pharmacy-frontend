@@ -1,15 +1,21 @@
 import { useDispatch, useSelector } from "react-redux";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { removeFavorite } from "../features/favoritesSlice";
 import { addToCart } from "../features/cartSlice";
 
 function Favorites() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
   const favorites = useSelector((state) => state.favorites || []);
 
   const handleAddToCart = (medicine) => {
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     alert(`"${medicine.name}" added to your Cart! 🛒`);
+  };
+
+  const handleBuyNow = (medicine) => {
+    dispatch(addToCart({ ...medicine, quantity: 1 }));
+    navigate("/cart");
   };
 
   return (
@@ -78,13 +84,20 @@ function Favorites() {
                     className="fav-add-cart-btn"
                     onClick={() => handleAddToCart(medicine)}
                   >
-                    🛒 Add to Cart
+                    🛒 Cart
+                  </button>
+                  <button
+                    type="button"
+                    className="fav-buy-now-btn"
+                    onClick={() => handleBuyNow(medicine)}
+                  >
+                    ⚡ Buy Now
                   </button>
                   <Link
                     to={`/medicines/${medicine.id}`}
                     className="fav-details-btn"
                   >
-                    View Details
+                    Details
                   </Link>
                 </div>
               </div>

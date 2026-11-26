@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { addFavorite, removeFavorite } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist } from "../features/wishlistSlice";
@@ -6,6 +6,7 @@ import { addToCart } from "../features/cartSlice";
 
 function MedicineCard({ medicine, onDelete }) {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
 
   const favorites = useSelector((state) => state.favorites || []);
   const wishlist = useSelector((state) => state.wishlist || []);
@@ -38,6 +39,11 @@ function MedicineCard({ medicine, onDelete }) {
   function handleAddToCart() {
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     alert(`"${medicine.name}" added to your Cart! 🛒`);
+  }
+
+  function handleBuyNow() {
+    dispatch(addToCart({ ...medicine, quantity: 1 }));
+    navigate("/cart");
   }
 
   return (
@@ -98,14 +104,24 @@ function MedicineCard({ medicine, onDelete }) {
           <span className="med-unit-label">per pack</span>
         </div>
 
-        {/* Main User Action: Add to Cart */}
-        <button
-          type="button"
-          className="med-add-cart-btn"
-          onClick={handleAddToCart}
-        >
-          🛒 Add to Cart
-        </button>
+        {/* Primary User Actions: Add to Cart & Buy Now */}
+        <div className="med-action-buttons-row">
+          <button
+            type="button"
+            className="med-add-cart-btn"
+            onClick={handleAddToCart}
+          >
+            🛒 Add to Cart
+          </button>
+
+          <button
+            type="button"
+            className="med-buy-now-btn"
+            onClick={handleBuyNow}
+          >
+            ⚡ Buy Now
+          </button>
+        </div>
 
         {/* Secondary Actions: View Details & Admin Controls */}
         <div className="med-secondary-actions">
