@@ -2,16 +2,15 @@ import api from "./api";
 import medicinesData from "../data/medicinesData";
 
 const STORAGE_KEY = "pharma_medicines";
-const VERSION_KEY = "pharma_medicines_v2";
+const VERSION_KEY = "pharma_medicines_v4";
 
 // Initialize localStorage with default medicines or upgrade image URLs
 export function initMedicines() {
   try {
-    const isV2 = localStorage.getItem(VERSION_KEY) === "true";
+    const isV4 = localStorage.getItem(VERSION_KEY) === "true";
     const stored = localStorage.getItem(STORAGE_KEY);
 
-    if (!stored || !isV2) {
-      // Overwrite/update with fresh accurate medical package images
+    if (!stored || !isV4) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(medicinesData));
       localStorage.setItem(VERSION_KEY, "true");
       return medicinesData;
@@ -23,8 +22,17 @@ export function initMedicines() {
       return medicinesData;
     }
 
-    // Refresh default items with latest authentic images
+    // Refresh default items with latest authentic images (including requested Naproxen link)
     const updated = parsed.map((item) => {
+      if (
+        String(item.id) === "DsM_BLjRXu0" ||
+        (item.name && item.name.toLowerCase().includes("naproxen"))
+      ) {
+        return {
+          ...item,
+          image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRaHJLm_jol23rx6a9Z-4njIsUYy612TfQvr5-9OonP2w&s=10"
+        };
+      }
       const match = medicinesData.find((m) => String(m.id) === String(item.id));
       if (match && match.image) {
         return { ...item, image: match.image, brand: item.brand || match.brand };

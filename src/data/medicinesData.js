@@ -198,9 +198,9 @@ const medicinesData = [
     ]
   },
   {
-    id: "11",
-    name: "Naproxen (Naprosyn 500)",
-    brand: "RPG Life Sciences",
+    id: "DsM_BLjRXu0",
+    name: "Naproxen",
+    brand: "Casdom-NP 500",
     category: "Pain Relief",
     image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRaHJLm_jol23rx6a9Z-4njIsUYy612TfQvr5-9OonP2w&s=10",
     description: "Non-steroidal anti-inflammatory formulation indicated for migraine management and severe joint pain.",
