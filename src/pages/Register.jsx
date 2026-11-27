@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
-import { registerUser } from "../services/authService";
+import { registerUser, isAuthorizedAdmin } from "../services/authService";
 
 function Register() {
   const navigate = useNavigate();
@@ -28,13 +28,19 @@ function Register() {
 
     try {
       setIsSubmitting(true);
-      await registerUser({
+      const registered = await registerUser({
         name: user.name,
         email: user.email,
         password: user.password
       });
 
-      toast.success("Registration Successful! 🎉 Please log in with your credentials.");
+      const isAdmin = isAuthorizedAdmin(registered.email);
+      if (isAdmin) {
+        toast.success("Registration Successful! 🎉 Administrator account recognized for Meghana. Please log in.");
+      } else {
+        toast.success("Registration Successful! 🎉 Customer account created. Please log in.");
+      }
+
       navigate("/login");
     } catch (error) {
       toast.error(error.message || "Registration failed. Please try again.");
@@ -48,7 +54,7 @@ function Register() {
       <div className="auth-card">
         <h1>Create Account</h1>
         <p style={{ marginTop: 0, marginBottom: "20px", color: "#64748b", fontSize: "14px" }}>
-          Sign up to save prescriptions, manage cart orders, and access clinical pharmacy services.
+          Sign up to order medications, save favorite prescriptions, track doorstep deliveries, and enjoy coupon discounts.
         </p>
 
         <form onSubmit={handleSubmit}>
@@ -96,6 +102,10 @@ function Register() {
         <p style={{ marginTop: "18px" }}>
           Already have an account? <Link to="/login" style={{ color: "#059669", fontWeight: "700" }}>Log in here</Link>
         </p>
+
+        <div style={{ marginTop: "16px", padding: "10px 14px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "12px", color: "#64748b" }}>
+          ℹ️ Multiple users can register customer accounts freely. Only the designated administrator (Meghana) will be granted Admin Panel access upon logging in.
+        </div>
       </div>
     </div>
   );

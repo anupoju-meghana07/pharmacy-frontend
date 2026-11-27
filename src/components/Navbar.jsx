@@ -1,13 +1,18 @@
 import { Link, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { useSelector } from "react-redux";
+import { isAuthorizedAdmin } from "../services/authService";
 
 function Navbar() {
   const location = useLocation();
+
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user") || "null"));
-  const [isAdmin, setIsAdmin] = useState(
-    () => localStorage.getItem("userRole") === "admin" || localStorage.getItem("isAdmin") === "true"
-  );
+  const [isAdmin, setIsAdmin] = useState(() => {
+    const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    const role = localStorage.getItem("userRole") || (storedUser && storedUser.role) || "user";
+    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    return isLoggedIn && role === "admin" && isAuthorizedAdmin(storedUser?.email);
+  });
 
   const favorites = useSelector((state) => state.favorites || []);
   const wishlist = useSelector((state) => state.wishlist || []);
@@ -22,8 +27,11 @@ function Navbar() {
     function updateAuth() {
       const storedUser = JSON.parse(localStorage.getItem("user") || "null");
       const role = localStorage.getItem("userRole") || (storedUser && storedUser.role) || "user";
+      const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+      const authorized = isLoggedIn && role === "admin" && isAuthorizedAdmin(storedUser?.email);
+
       setUser(storedUser);
-      setIsAdmin(role === "admin" || localStorage.getItem("isAdmin") === "true");
+      setIsAdmin(authorized);
     }
 
     window.addEventListener("authChange", updateAuth);
@@ -95,26 +103,29 @@ function Navbar() {
             📦 My Orders
           </Link>
 
-          {/* Admin Panel (⚙️ Full Dashboard) */}
-          <Link
-            to="/admin"
-            className={`nav-link-item ${isActive("/admin") ? "active" : ""} ${
-              isAdmin ? "nav-admin-link" : ""
-            }`}
-          >
-            ⚙️ Admin Panel
-          </Link>
-
-          {/* Admin-only Add Medicine shortcut */}
+          {/* Admin Panel & Add Medicine:
+              Strictly hidden on front page and for all regular users.
+              ONLY visible after Meghana registers/logs in as Administrator! */}
           {isAdmin && (
-            <Link
-              to="/add-medicine"
-              className={`nav-link-item nav-admin-link ${
-                isActive("/add-medicine") ? "active" : ""
-              }`}
-            >
-              ➕ Add Medicine
-            </Link>
+            <>
+              <Link
+                to="/admin"
+                className={`nav-link-item nav-admin-link ${
+                  isActive("/admin") ? "active" : ""
+                }`}
+              >
+                ⚙️ Admin Panel
+              </Link>
+
+              <Link
+                to="/add-medicine"
+                className={`nav-link-item nav-admin-link ${
+                  isActive("/add-medicine") ? "active" : ""
+                }`}
+              >
+                ➕ Add Medicine
+              </Link>
+            </>
           )}
         </nav>
 

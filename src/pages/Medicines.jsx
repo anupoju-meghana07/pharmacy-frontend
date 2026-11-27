@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
 import MedicineCard from "../components/MedicineCard";
 import { Link } from "react-router-dom";
+import { isAuthorizedAdmin } from "../services/authService";
 
 function Medicines() {
   const [medicines, setMedicines] = useState([]);
@@ -12,8 +13,7 @@ function Medicines() {
   const [sort, setSort] = useState("");
 
   const user = JSON.parse(localStorage.getItem("user") || "null");
-  const userRole = localStorage.getItem("userRole") || (user && user.role) || "user";
-  const isAdmin = userRole === "admin" || localStorage.getItem("isAdmin") === "true";
+  const isAdmin = isAuthorizedAdmin(user?.email);
 
   useEffect(() => {
     getMedicines();

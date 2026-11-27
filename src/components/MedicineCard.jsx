@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { addFavorite, removeFavorite } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
+import { isAuthorizedAdmin } from "../services/authService";
 
 function MedicineCard({ medicine, onDelete }) {
   const dispatch = useDispatch();
@@ -16,8 +17,7 @@ function MedicineCard({ medicine, onDelete }) {
   const isWishlisted = wishlist.some((item) => String(item.id) === String(medicine.id));
 
   const user = JSON.parse(localStorage.getItem("user") || "null");
-  const userRole = localStorage.getItem("userRole") || (user && user.role) || "user";
-  const isAdmin = userRole === "admin" || localStorage.getItem("isAdmin") === "true";
+  const isAdmin = isAuthorizedAdmin(user?.email);
 
   function handleFavoriteToggle() {
     if (isFavorite) {

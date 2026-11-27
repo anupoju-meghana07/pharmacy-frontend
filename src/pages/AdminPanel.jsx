@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
+import { isAuthorizedAdmin, PRIMARY_ADMIN_EMAIL } from "../services/authService";
 
 function AdminPanel() {
   const navigate = useNavigate();
@@ -10,15 +11,17 @@ function AdminPanel() {
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
 
-  const [isAdmin, setIsAdmin] = useState(
-    () => localStorage.getItem("userRole") === "admin" || localStorage.getItem("isAdmin") === "true"
-  );
+  const [isAdmin, setIsAdmin] = useState(() => {
+    const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    return isAuthorizedAdmin(storedUser?.email);
+  });
 
   useEffect(() => {
     fetchMedicines();
 
     function handleAuthUpdate() {
-      setIsAdmin(localStorage.getItem("userRole") === "admin" || localStorage.getItem("isAdmin") === "true");
+      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+      setIsAdmin(isAuthorizedAdmin(storedUser?.email));
     }
     window.addEventListener("authChange", handleAuthUpdate);
     return () => window.removeEventListener("authChange", handleAuthUpdate);
@@ -50,17 +53,6 @@ function AdminPanel() {
     }
   }
 
-  function handleInstantAdminSwitch() {
-    const adminUser = { name: "Pharmacy Admin", email: "admin@pharma.com", role: "admin" };
-    localStorage.setItem("user", JSON.stringify(adminUser));
-    localStorage.setItem("userRole", "admin");
-    localStorage.setItem("isAdmin", "true");
-    localStorage.setItem("isLoggedIn", "true");
-    setIsAdmin(true);
-    window.dispatchEvent(new Event("authChange"));
-    toast.success("👑 Switched to Administrator Mode! Full management privileges active.");
-  }
-
   // Calculate metrics
   const totalMedicines = medicines.length;
   const totalStockUnits = medicines.reduce((sum, m) => sum + (Number(m.stock) || 45), 0);
@@ -90,8 +82,8 @@ function AdminPanel() {
         <div>
           <div className="admin-role-badge">
             <span>🛡️ OFFICIAL CONTROL DESK</span>
-            <span className={isAdmin ? "status-tag-active" : "status-tag-guest"}>
-              {isAdmin ? "👑 ADMIN ACTIVE" : "👤 GUEST / CUSTOMER MODE"}
+            <span className="status-tag-active">
+              👑 ADMIN: Meghana ({PRIMARY_ADMIN_EMAIL})
             </span>
           </div>
           <h1 className="admin-title">Pharmacy Inventory & Admin Panel</h1>
@@ -101,19 +93,9 @@ function AdminPanel() {
         </div>
 
         <div className="admin-header-actions">
-          {!isAdmin ? (
-            <button
-              type="button"
-              className="quick-admin-toggle-btn"
-              onClick={handleInstantAdminSwitch}
-            >
-              👑 Instant Switch to Admin Mode
-            </button>
-          ) : (
-            <Link to="/add-medicine" className="admin-primary-add-btn">
-              ➕ Add New Medicine
-            </Link>
-          )}
+          <Link to="/add-medicine" className="admin-primary-add-btn">
+            ➕ Add New Medicine
+          </Link>
         </div>
       </div>
 

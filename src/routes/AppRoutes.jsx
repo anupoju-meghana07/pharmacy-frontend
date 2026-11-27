@@ -62,8 +62,15 @@ function AppRoutes() {
         }
       />
 
-      {/* ⚙️ Dedicated Admin Dashboard */}
-      <Route path="/admin" element={<AdminPanel />} />
+      {/* ⚙️ Dedicated Admin Dashboard (Strictly Protected for Meghana) */}
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute adminOnly={true}>
+            <AdminPanel />
+          </ProtectedRoute>
+        }
+      />
 
       {/* Protected Admin-Only Medicine Management */}
       <Route

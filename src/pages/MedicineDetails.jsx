@@ -6,6 +6,7 @@ import { fetchMedicineById } from "../services/medicineService";
 import { addFavorite, removeFavorite } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
+import { isAuthorizedAdmin } from "../services/authService";
 
 function MedicineDetails() {
   const { id } = useParams();
@@ -20,8 +21,7 @@ function MedicineDetails() {
   const isWishlisted = medicine ? wishlist.some((item) => String(item.id) === String(medicine.id)) : false;
 
   const user = JSON.parse(localStorage.getItem("user") || "null");
-  const userRole = localStorage.getItem("userRole") || (user && user.role) || "user";
-  const isAdmin = userRole === "admin" || localStorage.getItem("isAdmin") === "true";
+  const isAdmin = isAuthorizedAdmin(user?.email);
 
   useEffect(() => {
     getMedicine();
