@@ -1,6 +1,7 @@
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { toast } from "react-toastify";
 import { fetchMedicineById } from "../services/medicineService";
 import { addFavorite, removeFavorite } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist } from "../features/wishlistSlice";
@@ -38,7 +39,7 @@ function MedicineDetails() {
   const handleAddToCart = () => {
     if (!medicine) return;
     dispatch(addToCart({ ...medicine, quantity: 1 }));
-    alert(`"${medicine.name}" added to your Cart! 🛒`);
+    toast.success(`"${medicine.name}" added to your Cart! 🛒`);
   };
 
   const handleBuyNow = () => {
@@ -51,9 +52,10 @@ function MedicineDetails() {
     if (!medicine) return;
     if (isWishlisted) {
       dispatch(removeWishlist(medicine.id));
+      toast.info(`"${medicine.name}" removed from Wishlist`);
     } else {
       dispatch(addWishlist(medicine));
-      alert(`"${medicine.name}" saved to your Wishlist! ❤️`);
+      toast.success(`"${medicine.name}" saved to your Wishlist! ❤️`);
     }
   };
 
@@ -61,9 +63,10 @@ function MedicineDetails() {
     if (!medicine) return;
     if (isFavorite) {
       dispatch(removeFavorite(medicine.id));
+      toast.info(`"${medicine.name}" removed from Favorites`);
     } else {
       dispatch(addFavorite(medicine));
-      alert(`"${medicine.name}" saved to your Favorites! ⭐`);
+      toast.success(`"${medicine.name}" saved to your Favorites! ⭐`);
     }
   };
 

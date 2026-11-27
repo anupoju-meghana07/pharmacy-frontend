@@ -1,5 +1,6 @@
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { removeFavorite } from "../features/favoritesSlice";
 import { addToCart } from "../features/cartSlice";
 
@@ -10,12 +11,17 @@ function Favorites() {
 
   const handleAddToCart = (medicine) => {
     dispatch(addToCart({ ...medicine, quantity: 1 }));
-    alert(`"${medicine.name}" added to your Cart! 🛒`);
+    toast.success(`"${medicine.name}" added to your Cart! 🛒`);
   };
 
   const handleBuyNow = (medicine) => {
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     navigate("/cart");
+  };
+
+  const handleRemove = (medicine) => {
+    dispatch(removeFavorite(medicine.id));
+    toast.info(`"${medicine.name}" removed from Favorites`);
   };
 
   return (
@@ -58,7 +64,7 @@ function Favorites() {
                 <button
                   type="button"
                   className="fav-remove-badge"
-                  onClick={() => dispatch(removeFavorite(medicine.id))}
+                  onClick={() => handleRemove(medicine)}
                   title="Remove from favorites"
                 >
                   ✕

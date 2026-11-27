@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { toast } from "react-toastify";
 import { addFavorite, removeFavorite } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
@@ -21,24 +22,26 @@ function MedicineCard({ medicine, onDelete }) {
   function handleFavoriteToggle() {
     if (isFavorite) {
       dispatch(removeFavorite(medicine.id));
+      toast.info(`"${medicine.name}" removed from Favorites`);
     } else {
       dispatch(addFavorite(medicine));
-      alert(`"${medicine.name}" marked as Favorite! ⭐`);
+      toast.success(`"${medicine.name}" marked as Favorite! ⭐`);
     }
   }
 
   function handleWishlistToggle() {
     if (isWishlisted) {
       dispatch(removeWishlist(medicine.id));
+      toast.info(`"${medicine.name}" removed from Wishlist`);
     } else {
       dispatch(addWishlist(medicine));
-      alert(`"${medicine.name}" saved to your Wishlist! ❤️`);
+      toast.success(`"${medicine.name}" saved to your Wishlist! ❤️`);
     }
   }
 
   function handleAddToCart() {
     dispatch(addToCart({ ...medicine, quantity: 1 }));
-    alert(`"${medicine.name}" added to your Cart! 🛒`);
+    toast.success(`"${medicine.name}" added to your Cart! 🛒`);
   }
 
   function handleBuyNow() {

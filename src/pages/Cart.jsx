@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { removeFromCart, updateQuantity, clearCart } from "../features/cartSlice";
 
 function Cart() {
@@ -31,22 +32,24 @@ function Cart() {
       setAppliedDiscount(20);
       setCouponSuccess("Coupon 'PHARMA20' applied! You saved 20% on medicines. 🎉");
       setCouponError("");
+      toast.success("Coupon 'PHARMA20' applied! Flat 20% discount added. 🎉");
     } else {
       setCouponError("Invalid coupon code. Try using PHARMA20.");
       setCouponSuccess("");
       setAppliedDiscount(0);
+      toast.error("Invalid coupon code. Try PHARMA20!");
     }
   };
 
   const handleCheckout = () => {
     const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
     if (!isLoggedIn) {
-      alert("Please log in to proceed to pharmacy checkout.");
+      toast.warning("Please log in to proceed to pharmacy checkout.");
       navigate("/login");
       return;
     }
-    alert(
-      `Order placed successfully for ₹${grandTotal.toLocaleString("en-IN")}!\nYour medicine prescription is being verified by our registered pharmacist. 🚚💊`
+    toast.success(
+      `Order placed successfully for ₹${grandTotal.toLocaleString("en-IN")}! 🚚💊 Pharmacist is verifying your prescription.`
     );
     dispatch(clearCart());
     navigate("/medicines");
@@ -80,6 +83,7 @@ function Cart() {
                 onClick={() => {
                   if (window.confirm("Are you sure you want to clear your cart?")) {
                     dispatch(clearCart());
+                    toast.info("Cart has been cleared.");
                   }
                 }}
               >
@@ -98,6 +102,9 @@ function Cart() {
                       src={item.image}
                       alt={item.name}
                       className="cart-item-image"
+                      onError={(e) => {
+                        e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=200";
+                      }}
                     />
 
                     <div className="cart-item-details">
@@ -155,7 +162,10 @@ function Cart() {
                       <button
                         type="button"
                         className="cart-remove-btn"
-                        onClick={() => dispatch(removeFromCart(item.id))}
+                        onClick={() => {
+                          dispatch(removeFromCart(item.id));
+                          toast.info(`Removed "${item.name}" from cart`);
+                        }}
                       >
                         Remove
                       </button>

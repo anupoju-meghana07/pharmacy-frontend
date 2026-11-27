@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { fetchMedicineById, editMedicine } from "../services/medicineService";
 
 function EditMedicine() {
@@ -37,7 +38,7 @@ function EditMedicine() {
   async function handleSubmit(e) {
     e.preventDefault();
     await editMedicine(id, formData);
-    alert(`Medicine "${formData.name}" updated successfully! ✏️`);
+    toast.success(`Medicine "${formData.name}" updated successfully! ✏️`);
     navigate("/medicines");
   }
 

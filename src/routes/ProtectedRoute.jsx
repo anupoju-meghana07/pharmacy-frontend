@@ -1,4 +1,5 @@
 import { Navigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const user = JSON.parse(localStorage.getItem("user") || "null");
@@ -6,11 +7,12 @@ function ProtectedRoute({ children, adminOnly = false }) {
   const isLoggedIn = !!user || localStorage.getItem("isLoggedIn") === "true";
 
   if (!isLoggedIn) {
+    toast.warning("Please log in to access this page.");
     return <Navigate to="/login" replace />;
   }
 
   if (adminOnly && userRole !== "admin") {
-    alert("Access Denied: Only Admins have permission to add, edit, or manage medicines.");
+    toast.error("Access Denied: Only Admins have permission to add or edit medicines.");
     return <Navigate to="/medicines" replace />;
   }
 

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
 
 function AdminPanel() {
@@ -42,10 +43,10 @@ function AdminPanel() {
     try {
       await removeMedicine(id);
       setMedicines((prev) => prev.filter((m) => String(m.id) !== String(id)));
-      alert(`Medicine "${name}" has been deleted successfully! 🗑️`);
+      toast.success(`Medicine "${name}" deleted successfully! 🗑️`);
     } catch (err) {
       console.error("Error deleting medicine:", err);
-      alert("Failed to delete medicine.");
+      toast.error("Failed to delete medicine.");
     }
   }
 
@@ -57,7 +58,7 @@ function AdminPanel() {
     localStorage.setItem("isLoggedIn", "true");
     setIsAdmin(true);
     window.dispatchEvent(new Event("authChange"));
-    alert("Switched to Administrator Mode! You now have full management privileges.");
+    toast.success("👑 Switched to Administrator Mode! Full management privileges active.");
   }
 
   // Calculate metrics

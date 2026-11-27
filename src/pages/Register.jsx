@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { toast } from "react-toastify";
 import { registerUser } from "../services/authService";
 
 function Register() {
@@ -21,7 +22,7 @@ function Register() {
   async function handleSubmit(e) {
     e.preventDefault();
     if (!user.name.trim() || !user.email.trim() || !user.password) {
-      alert("Please fill in all registration fields.");
+      toast.warning("Please fill in all registration fields.");
       return;
     }
 
@@ -33,10 +34,10 @@ function Register() {
         password: user.password
       });
 
-      alert("Registration Successful! 🎉\nYou can now log in with your credentials.");
+      toast.success("Registration Successful! 🎉 Please log in with your credentials.");
       navigate("/login");
     } catch (error) {
-      alert(error.message || "Registration failed. Please try again.");
+      toast.error(error.message || "Registration failed. Please try again.");
     } finally {
       setIsSubmitting(false);
     }

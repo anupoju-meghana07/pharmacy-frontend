@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createMedicine } from "../services/medicineService";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 function AddMedicine() {
   const navigate = useNavigate();
@@ -30,7 +31,7 @@ function AddMedicine() {
     e.preventDefault();
 
     if (!formData.name.trim()) {
-      alert("Please enter a medicine name.");
+      toast.warning("Please enter a medicine name.");
       return;
     }
 
@@ -39,7 +40,7 @@ function AddMedicine() {
       image: formData.image || "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600"
     });
 
-    alert(`"${formData.name}" added to inventory successfully! 💊`);
+    toast.success(`"${formData.name}" added to inventory successfully! 💊`);
     navigate("/medicines");
   }
 

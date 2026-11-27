@@ -1,5 +1,6 @@
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { removeWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
 
@@ -11,12 +12,17 @@ function Wishlist() {
   const handleMoveToCart = (medicine) => {
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     dispatch(removeWishlist(medicine.id));
-    alert(`Moved "${medicine.name}" to your Cart! 🛒`);
+    toast.success(`Moved "${medicine.name}" to your Cart! 🛒`);
   };
 
   const handleBuyNow = (medicine) => {
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     navigate("/cart");
+  };
+
+  const handleRemove = (medicine) => {
+    dispatch(removeWishlist(medicine.id));
+    toast.info(`"${medicine.name}" removed from Wishlist`);
   };
 
   return (
@@ -62,7 +68,7 @@ function Wishlist() {
                   <button
                     type="button"
                     className="wishlist-remove-pill"
-                    onClick={() => dispatch(removeWishlist(medicine.id))}
+                    onClick={() => handleRemove(medicine)}
                     title="Remove from wishlist"
                   >
                     ✕

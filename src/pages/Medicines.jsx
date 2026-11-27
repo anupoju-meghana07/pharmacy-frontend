@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
 import MedicineCard from "../components/MedicineCard";
 import { Link } from "react-router-dom";
@@ -32,9 +33,10 @@ function Medicines() {
       try {
         await removeMedicine(id);
         setMedicines((prev) => prev.filter((medicine) => String(medicine.id) !== String(id)));
+        toast.success("Medicine deleted successfully! 🗑️");
       } catch (error) {
         console.error(error);
-        alert("Failed to delete medicine.");
+        toast.error("Failed to delete medicine.");
       }
     }
   }

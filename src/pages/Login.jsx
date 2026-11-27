@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
+import { toast } from "react-toastify";
 import { loginUser } from "../services/authService";
 
 function Login() {
@@ -12,7 +13,7 @@ function Login() {
     e.preventDefault();
     const cleanEmail = email.trim();
     if (!cleanEmail || !password) {
-      alert("Please enter both email and password.");
+      toast.warning("Please enter both email and password.");
       return;
     }
 
@@ -38,21 +39,19 @@ function Login() {
 
         window.dispatchEvent(new Event("authChange"));
 
-        alert(
-          isAdmin
-            ? "👑 Logged in as Administrator (Full access to Admin Panel, Add, Edit & Delete medicines)."
-            : `👤 Welcome back, ${finalUser.name}! Logged in as Customer.`
-        );
+        if (isAdmin) {
+          toast.success("👑 Logged in as Administrator! Full access granted.");
+        } else {
+          toast.success(`👤 Welcome back, ${finalUser.name}!`);
+        }
 
         navigate(isAdmin ? "/admin" : "/medicines");
       } else {
-        alert(
-          "Invalid Email or Password!\n\nTip: You can use the Quick Demo buttons below to log in instantly as Admin or Customer."
-        );
+        toast.error("Invalid Email or Password! Try using the Quick Demo buttons below.");
       }
     } catch (err) {
       console.error(err);
-      alert("Login encountered an error. Please try using Quick Demo.");
+      toast.error("Login encountered an error. Please try using Quick Demo.");
     } finally {
       setIsSubmitting(false);
     }
@@ -61,16 +60,19 @@ function Login() {
   function handleFillAdmin() {
     setEmail("admin@pharma.com");
     setPassword("admin123");
+    toast.info("Admin credentials filled! Click Log In.");
   }
 
   function handleFillCustomer() {
     setEmail("user@pharma.com");
     setPassword("user123");
+    toast.info("Customer credentials filled! Click Log In.");
   }
 
   function handleFillMegha() {
     setEmail("anupojumeghana07@gmail.com");
     setPassword("Megha@123");
+    toast.info("Megha's credentials filled! Click Log In.");
   }
 
   return (
