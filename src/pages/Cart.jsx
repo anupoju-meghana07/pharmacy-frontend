@@ -45,14 +45,10 @@ function Cart() {
     const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
     if (!isLoggedIn) {
       toast.warning("Please log in to proceed to pharmacy checkout.");
-      navigate("/login");
+      navigate("/login", { state: { from: "/checkout" } });
       return;
     }
-    toast.success(
-      `Order placed successfully for ₹${grandTotal.toLocaleString("en-IN")}! 🚚💊 Pharmacist is verifying your prescription.`
-    );
-    dispatch(clearCart());
-    navigate("/medicines");
+    navigate("/checkout");
   };
 
   return (

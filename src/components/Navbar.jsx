@@ -87,6 +87,14 @@ function Navbar() {
             )}
           </Link>
 
+          {/* Orders History */}
+          <Link
+            to="/orders"
+            className={`nav-link-item ${isActive("/orders") ? "active" : ""}`}
+          >
+            📦 My Orders
+          </Link>
+
           {/* Admin Panel (⚙️ Full Dashboard) */}
           <Link
             to="/admin"

@@ -16,8 +16,15 @@ function Wishlist() {
   };
 
   const handleBuyNow = (medicine) => {
-    dispatch(addToCart({ ...medicine, quantity: 1 }));
-    navigate("/cart");
+    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    if (!isLoggedIn) {
+      toast.warning("Please log in to proceed to checkout.");
+      navigate("/login", { state: { from: "/checkout" } });
+      return;
+    }
+    navigate("/checkout", {
+      state: { directItem: { ...medicine, quantity: 1 } }
+    });
   };
 
   const handleRemove = (medicine) => {
