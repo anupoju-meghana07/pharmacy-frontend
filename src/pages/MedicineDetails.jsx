@@ -83,7 +83,13 @@ function MedicineDetails() {
 
   return (
     <div className="details">
-      <img src={medicine.image} alt={medicine.name} />
+      <img
+        src={medicine.image}
+        alt={medicine.name}
+        onError={(e) => {
+          e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600";
+        }}
+      />
       <h1>{medicine.name}</h1>
       <p>{medicine.description}</p>
 

@@ -44,6 +44,7 @@ function Navbar() {
   }, []);
 
   const isActive = (path) => location.pathname === path;
+  const displayName = user?.name ? user.name.replace(/\(Admin\)/i, "").trim() : "Megha";
 
   return (
     <header className="main-navbar-header">
@@ -70,7 +71,7 @@ function Navbar() {
             to="/medicines"
             className={`nav-link-item ${isActive("/medicines") ? "active" : ""}`}
           >
-            All Medicines
+            Medicines
           </Link>
 
           {/* Favorites (⭐ Daily Essentials) */}
@@ -100,7 +101,7 @@ function Navbar() {
             to="/orders"
             className={`nav-link-item ${isActive("/orders") ? "active" : ""}`}
           >
-            📦 My Orders
+            📦 Orders
           </Link>
 
           {/* Admin Panel & Add Medicine:
@@ -123,7 +124,7 @@ function Navbar() {
                   isActive("/add-medicine") ? "active" : ""
                 }`}
               >
-                ➕ Add Medicine
+                ➕ Add Med
               </Link>
             </>
           )}
@@ -158,7 +159,7 @@ function Navbar() {
                   className={`user-email-badge ${isAdmin ? "admin-profile" : ""}`}
                   title={user.email}
                 >
-                  {isAdmin ? `👑 Admin (${user.name})` : `👤 ${user.name}`}
+                  {isAdmin ? `👑 Admin (${displayName})` : `👤 ${displayName}`}
                 </span>
                 <Link to="/logout" className="nav-btn-logout">
                   Logout
