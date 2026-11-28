@@ -1,13 +1,13 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
+import { fetchAllMedicines, removeMedicine, initMedicines } from "../services/medicineService";
 import { isAuthorizedAdmin, PRIMARY_ADMIN_EMAIL } from "../services/authService";
 
 function AdminPanel() {
   const navigate = useNavigate();
-  const [medicines, setMedicines] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [medicines, setMedicines] = useState(() => initMedicines());
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
 

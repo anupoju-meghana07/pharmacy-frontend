@@ -2,15 +2,20 @@ import api from "./api";
 import medicinesData from "../data/medicinesData";
 
 const STORAGE_KEY = "pharma_medicines";
-const VERSION_KEY = "pharma_medicines_v4";
+const VERSION_KEY = "pharma_medicines_v5";
 
-// Initialize localStorage with default medicines or upgrade image URLs
+const isLocalhost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+   window.location.hostname === "127.0.0.1");
+
+// Initialize localStorage with default medicines
 export function initMedicines() {
   try {
-    const isV4 = localStorage.getItem(VERSION_KEY) === "true";
+    const isV5 = localStorage.getItem(VERSION_KEY) === "true";
     const stored = localStorage.getItem(STORAGE_KEY);
 
-    if (!stored || !isV4) {
+    if (!stored || !isV5) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(medicinesData));
       localStorage.setItem(VERSION_KEY, "true");
       return medicinesData;
@@ -22,7 +27,7 @@ export function initMedicines() {
       return medicinesData;
     }
 
-    // Refresh default items with latest authentic images (including requested Naproxen link)
+    // Ensure Naproxen and other items retain authentic images
     const updated = parsed.map((item) => {
       if (
         String(item.id) === "DsM_BLjRXu0" ||
@@ -47,14 +52,17 @@ export function initMedicines() {
   }
 }
 
-// Get all medicines (checks API first, falls back cleanly to localStorage / bundled data)
+// Get all medicines (immediately returns offline/bundled data; syncs with API only on localhost)
 export async function fetchAllMedicines() {
   const localList = initMedicines();
 
+  if (!isLocalhost) {
+    return localList;
+  }
+
   try {
-    const response = await api.get("/medicines", { timeout: 3000 });
+    const response = await api.get("/medicines", { timeout: 2000 });
     if (response.data && Array.isArray(response.data) && response.data.length > 0) {
-      // Merge with any custom local items
       const merged = [...response.data];
       localList.forEach((localItem) => {
         if (!merged.some((m) => String(m.id) === String(localItem.id))) {
@@ -75,17 +83,22 @@ export async function fetchAllMedicines() {
 export async function fetchMedicineById(id) {
   const all = initMedicines();
   const localFound = all.find((m) => String(m.id) === String(id));
-
-  try {
-    const response = await api.get(`/medicines/${id}`, { timeout: 3000 });
-    if (response.data) {
-      return response.data;
-    }
-  } catch (err) {
-    console.warn("Backend API not reachable; returning local medicine record:", err.message);
+  if (localFound) {
+    return localFound;
   }
 
-  return localFound || null;
+  if (isLocalhost) {
+    try {
+      const response = await api.get(`/medicines/${id}`, { timeout: 2000 });
+      if (response.data) {
+        return response.data;
+      }
+    } catch (err) {
+      console.warn("Backend API not reachable; returning local medicine record:", err.message);
+    }
+  }
+
+  return null;
 }
 
 // Add a new medicine
@@ -102,10 +115,12 @@ export async function createMedicine(newMedicine) {
   const updated = [medicineWithId, ...all];
   localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
 
-  try {
-    await api.post("/medicines", medicineWithId, { timeout: 3000 });
-  } catch (err) {
-    console.warn("Backend API unavailable; saved locally:", err.message);
+  if (isLocalhost) {
+    try {
+      await api.post("/medicines", medicineWithId, { timeout: 2000 });
+    } catch (err) {
+      console.warn("Backend API unavailable; saved locally:", err.message);
+    }
   }
 
   return medicineWithId;
@@ -119,10 +134,12 @@ export async function editMedicine(id, updatedData) {
   );
   localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
 
-  try {
-    await api.put(`/medicines/${id}`, updatedData, { timeout: 3000 });
-  } catch (err) {
-    console.warn("Backend API unavailable; updated locally:", err.message);
+  if (isLocalhost) {
+    try {
+      await api.put(`/medicines/${id}`, updatedData, { timeout: 2000 });
+    } catch (err) {
+      console.warn("Backend API unavailable; updated locally:", err.message);
+    }
   }
 
   return updatedData;
@@ -134,10 +151,12 @@ export async function removeMedicine(id) {
   const updatedList = all.filter((m) => String(m.id) !== String(id));
   localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
 
-  try {
-    await api.delete(`/medicines/${id}`, { timeout: 3000 });
-  } catch (err) {
-    console.warn("Backend API unavailable; deleted locally:", err.message);
+  if (isLocalhost) {
+    try {
+      await api.delete(`/medicines/${id}`, { timeout: 2000 });
+    } catch (err) {
+      console.warn("Backend API unavailable; deleted locally:", err.message);
+    }
   }
 
   return true;

@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { fetchAllMedicines } from "../services/medicineService";
+import { fetchAllMedicines, initMedicines } from "../services/medicineService";
 import MedicineCard from "../components/MedicineCard.jsx";
 
 function Home() {
   const navigate = useNavigate();
-  const [featuredMedicines, setFeaturedMedicines] = useState([]);
+  const [featuredMedicines, setFeaturedMedicines] = useState(() => initMedicines().slice(0, 4));
 
   useEffect(() => {
     async function loadMedicines() {

@@ -2,6 +2,11 @@ import api from "./api";
 
 const USERS_STORAGE_KEY = "pharma_users";
 
+const isLocalhost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+   window.location.hostname === "127.0.0.1");
+
 // Dedicated Administrator Accounts
 export const PRIMARY_ADMIN_EMAIL = "anupojumeghana07@gmail.com";
 export const FALLBACK_ADMIN_EMAIL = "admin@pharma.com";
@@ -109,11 +114,13 @@ export async function registerUser({ name, email, password }) {
   users.push(newUser);
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
 
-  // Also attempt API save in background if backend is reachable
-  try {
-    await api.post("/users", newUser, { timeout: 3000 });
-  } catch (err) {
-    console.warn("Backend offline; registered user locally in browser storage:", err.message);
+  // Also attempt API save in background if running locally with backend
+  if (isLocalhost) {
+    try {
+      await api.post("/users", newUser, { timeout: 2000 });
+    } catch (err) {
+      console.warn("Backend offline; registered user locally in browser storage:", err.message);
+    }
   }
 
   return newUser;
@@ -137,23 +144,25 @@ export async function loginUser(email, password) {
     };
   }
 
-  // 2. Try online API check if backend is reachable
-  try {
-    const res = await api.get(
-      `/users?email=${encodeURIComponent(cleanEmail)}&password=${encodeURIComponent(password)}`,
-      { timeout: 3000 }
-    );
-    if (res.data && res.data.length > 0) {
-      const apiUser = res.data[0];
-      const role = isAuthorizedAdmin(apiUser.email) ? "admin" : "user";
-      const sanitizedUser = { ...apiUser, role: role };
-      // Save locally
-      users.push(sanitizedUser);
-      localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-      return sanitizedUser;
+  // 2. Try online API check if running locally with backend
+  if (isLocalhost) {
+    try {
+      const res = await api.get(
+        `/users?email=${encodeURIComponent(cleanEmail)}&password=${encodeURIComponent(password)}`,
+        { timeout: 2000 }
+      );
+      if (res.data && res.data.length > 0) {
+        const apiUser = res.data[0];
+        const role = isAuthorizedAdmin(apiUser.email) ? "admin" : "user";
+        const sanitizedUser = { ...apiUser, role: role };
+        // Save locally
+        users.push(sanitizedUser);
+        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+        return sanitizedUser;
+      }
+    } catch (err) {
+      console.warn("Backend API check failed:", err.message);
     }
-  } catch (err) {
-    console.warn("Backend API check failed:", err.message);
   }
 
   return null;

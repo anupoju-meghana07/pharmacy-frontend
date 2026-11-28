@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
+import { fetchAllMedicines, removeMedicine, initMedicines } from "../services/medicineService";
 import MedicineCard from "../components/MedicineCard";
 import { Link } from "react-router-dom";
 import { isAuthorizedAdmin } from "../services/authService";
 
 function Medicines() {
-  const [medicines, setMedicines] = useState([]);
+  const [medicines, setMedicines] = useState(() => initMedicines());
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [priceRange, setPriceRange] = useState("All");
@@ -22,7 +22,9 @@ function Medicines() {
   async function getMedicines() {
     try {
       const data = await fetchAllMedicines();
-      setMedicines(data);
+      if (data && data.length > 0) {
+        setMedicines(data);
+      }
     } catch (error) {
       console.log(error);
     }

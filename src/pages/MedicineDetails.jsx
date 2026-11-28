@@ -2,7 +2,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import { fetchMedicineById } from "../services/medicineService";
+import { fetchMedicineById, initMedicines } from "../services/medicineService";
 import { addFavorite, removeFavorite } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
@@ -12,7 +12,10 @@ function MedicineDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const [medicine, setMedicine] = useState(null);
+  const [medicine, setMedicine] = useState(() => {
+    const all = initMedicines();
+    return all.find((m) => String(m.id) === String(id)) || null;
+  });
 
   const favorites = useSelector((state) => state.favorites || []);
   const wishlist = useSelector((state) => state.wishlist || []);
