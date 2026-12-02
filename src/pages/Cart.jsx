@@ -10,7 +10,8 @@ function Cart() {
   const cart = useSelector((state) => state.cart || []);
 
   const [couponCode, setCouponCode] = useState("");
-  const [appliedDiscount, setAppliedDiscount] = useState(0); // in percent
+  const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [appliedDiscount, setAppliedDiscount] = useState(0);
   const [couponError, setCouponError] = useState("");
   const [couponSuccess, setCouponSuccess] = useState("");
 
@@ -30,6 +31,7 @@ function Cart() {
 
     if (code === "PHARMA20") {
       setAppliedDiscount(20);
+      setAppliedCoupon("PHARMA20");
       setCouponSuccess("Coupon 'PHARMA20' applied! You saved 20% on medicines. 🎉");
       setCouponError("");
       toast.success("Coupon 'PHARMA20' applied! Flat 20% discount added. 🎉");
@@ -37,18 +39,19 @@ function Cart() {
       setCouponError("Invalid coupon code. Try using PHARMA20.");
       setCouponSuccess("");
       setAppliedDiscount(0);
+      setAppliedCoupon("");
       toast.error("Invalid coupon code. Try PHARMA20!");
     }
   };
 
   const handleCheckout = () => {
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
     if (!isLoggedIn) {
       toast.warning("Please log in to proceed to pharmacy checkout.");
       navigate("/login", { state: { from: "/checkout" } });
       return;
     }
-    navigate("/checkout");
+    navigate("/checkout", { state: { couponCode: appliedCoupon || undefined } });
   };
 
   return (
@@ -69,7 +72,6 @@ function Cart() {
         </div>
       ) : (
         <div className="cart-layout">
-          {/* Cart Items List */}
           <div className="cart-items-section">
             <div className="cart-header-actions">
               <span>{cart.length} {cart.length === 1 ? "Medicine" : "Medicines"} in your order</span>
@@ -111,9 +113,7 @@ function Cart() {
                         <span><strong>Brand:</strong> {item.brand}</span>
                         <span> • <strong>Category:</strong> {item.category}</span>
                       </p>
-                      <p className="cart-item-unit-price">
-                        ₹{item.price} per unit
-                      </p>
+                      <p className="cart-item-unit-price">₹{item.price} per unit</p>
 
                       <div className="cart-qty-wrapper">
                         <label>Quantity (Packs):</label>
@@ -122,12 +122,7 @@ function Cart() {
                             type="button"
                             className="qty-btn"
                             onClick={() =>
-                              dispatch(
-                                updateQuantity({
-                                  id: item.id,
-                                  quantity: qty - 1
-                                })
-                              )
+                              dispatch(updateQuantity({ id: item.id, quantity: qty - 1 }))
                             }
                           >
                             -
@@ -137,12 +132,7 @@ function Cart() {
                             type="button"
                             className="qty-btn"
                             onClick={() =>
-                              dispatch(
-                                updateQuantity({
-                                  id: item.id,
-                                  quantity: qty + 1
-                                })
-                              )
+                              dispatch(updateQuantity({ id: item.id, quantity: qty + 1 }))
                             }
                           >
                             +
@@ -152,9 +142,7 @@ function Cart() {
                     </div>
 
                     <div className="cart-item-actions">
-                      <div className="cart-item-total">
-                        ₹{itemTotal.toLocaleString("en-IN")}
-                      </div>
+                      <div className="cart-item-total">₹{itemTotal.toLocaleString("en-IN")}</div>
                       <button
                         type="button"
                         className="cart-remove-btn"
@@ -171,7 +159,6 @@ function Cart() {
               })}
             </div>
 
-            {/* Coupon Code Box */}
             <div className="cart-coupon-box">
               <h4>Healthcare Prescription Voucher</h4>
               <p className="coupon-hint-text">
@@ -193,7 +180,6 @@ function Cart() {
             </div>
           </div>
 
-          {/* Order Summary */}
           <div className="cart-summary-section">
             <div className="summary-card">
               <h2>Prescription Summary</h2>
@@ -213,11 +199,7 @@ function Cart() {
               <div className="summary-row">
                 <span>Express Cold-Chain Delivery</span>
                 <span>
-                  {shipping === 0 ? (
-                    <strong style={{ color: "#059669" }}>FREE</strong>
-                  ) : (
-                    `₹${shipping}`
-                  )}
+                  {shipping === 0 ? <strong style={{ color: "#059669" }}>FREE</strong> : `₹${shipping}`}
                 </span>
               </div>
 
@@ -234,11 +216,7 @@ function Cart() {
                 <span>₹{grandTotal.toLocaleString("en-IN")}</span>
               </div>
 
-              <button
-                type="button"
-                className="checkout-btn"
-                onClick={handleCheckout}
-              >
+              <button type="button" className="checkout-btn" onClick={handleCheckout}>
                 Proceed to Checkout 🔒
               </button>
 

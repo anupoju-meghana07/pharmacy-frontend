@@ -1,21 +1,27 @@
 import { useEffect, useState } from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
+import { getOrderReceiptApi } from "../services/api";
 
 function OrderSuccess() {
   const { orderId } = useParams();
   const location = useLocation();
 
   const [order, setOrder] = useState(location.state?.order || null);
+  const [loading, setLoading] = useState(!location.state?.order);
 
   useEffect(() => {
-    if (!order) {
-      const orders = JSON.parse(localStorage.getItem("orders") || "[]");
-      const found = orders.find((o) => o.orderId === orderId);
-      if (found) {
-        setOrder(found);
-      }
+    if (!order && orderId) {
+      setLoading(true);
+      getOrderReceiptApi(orderId)
+        .then((res) => setOrder(res))
+        .catch(() => setOrder(null))
+        .finally(() => setLoading(false));
     }
   }, [order, orderId]);
+
+  if (loading) {
+    return <h2 style={{ textAlign: "center", padding: "50px" }}>Loading verified invoice receipt...</h2>;
+  }
 
   if (!order) {
     return (
@@ -35,7 +41,7 @@ function OrderSuccess() {
         <div className="success-icon-badge">✓</div>
         <h1>Prescription Order Confirmed!</h1>
         <p className="success-subtitle">
-          Thank you for choosing PharmaCare! Your medical order has been received and verified by our clinical pharmacy team for doorstep dispatch.
+          Thank you for choosing PharmaCare! Your medical order has been verified via FEFO batch allocation and saved to MySQL.
         </p>
 
         <div className="order-meta-pill">
@@ -48,7 +54,6 @@ function OrderSuccess() {
       </div>
 
       <div className="order-details-grid">
-        {/* Left Column: Delivery & Payment Details */}
         <div className="order-info-column">
           <div className="info-box-card">
             <h3>📦 Delivery & Patient Information</h3>
@@ -59,8 +64,7 @@ function OrderSuccess() {
               <p><strong>{order.shippingAddress?.fullName}</strong></p>
               <p>{order.shippingAddress?.street}</p>
               <p>
-                {order.shippingAddress?.city}, {order.shippingAddress?.state} -{" "}
-                {order.shippingAddress?.pincode}
+                {order.shippingAddress?.city}, {order.shippingAddress?.state} - {order.shippingAddress?.pincode}
               </p>
               <p>Contact Phone: +91 {order.shippingAddress?.phone}</p>
             </div>
@@ -78,14 +82,13 @@ function OrderSuccess() {
           </div>
         </div>
 
-        {/* Right Column: Ordered Items Receipt */}
         <div className="order-items-column">
           <div className="info-box-card">
             <h3>Prescription Items ({order.items?.length || 0})</h3>
 
             <div className="receipt-items-list">
-              {order.items?.map((item) => (
-                <div key={item.id} className="receipt-item-row">
+              {order.items?.map((item, idx) => (
+                <div key={`${item.id}-${idx}`} className="receipt-item-row">
                   <img
                     src={item.image}
                     alt={item.name}
@@ -95,11 +98,11 @@ function OrderSuccess() {
                   />
                   <div className="receipt-item-details">
                     <h4>{item.name}</h4>
-                    <p>Brand: {item.brand}</p>
+                    <p>Brand: {item.brand} {item.batch_number ? `• Batch #${item.batch_number}` : ""}</p>
                     <p>Quantity: {item.quantity || 1} packs</p>
                   </div>
                   <div className="receipt-item-price">
-                    ₹{((Number(item.price) || 0) * (item.quantity || 1)).toLocaleString("en-IN")}
+                    ₹{(Number(item.total_price) || (Number(item.price) || 0) * (item.quantity || 1)).toLocaleString("en-IN")}
                   </div>
                 </div>
               ))}
@@ -112,11 +115,16 @@ function OrderSuccess() {
               <span>₹{order.subtotal?.toLocaleString("en-IN")}</span>
             </div>
 
+            {order.discount > 0 && (
+              <div className="summary-row" style={{ color: "#059669" }}>
+                <span>Discount ({order.couponCode || "Coupon"}):</span>
+                <span>-₹{order.discount?.toLocaleString("en-IN")}</span>
+              </div>
+            )}
+
             <div className="summary-row">
               <span>Express Cold-Chain Shipping:</span>
-              <span>
-                {order.shipping === 0 ? "FREE" : `₹${order.shipping}`}
-              </span>
+              <span>{order.shipping === 0 ? "FREE" : `₹${order.shipping}`}</span>
             </div>
 
             <hr className="summary-divider" />
@@ -136,12 +144,7 @@ function OrderSuccess() {
         <Link to="/medicines" className="continue-shopping-btn">
           ← Continue Browsing Medicines
         </Link>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="continue-shopping-btn"
-          style={{ cursor: "pointer" }}
-        >
+        <button type="button" onClick={() => window.print()} className="continue-shopping-btn" style={{ cursor: "pointer" }}>
           🖨️ Print Invoice
         </button>
       </div>

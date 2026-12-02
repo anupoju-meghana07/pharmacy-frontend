@@ -1,32 +1,56 @@
+import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { removeFavorite } from "../features/favoritesSlice";
+import { removeFavorite, setFavorites } from "../features/favoritesSlice";
 import { addToCart } from "../features/cartSlice";
+import { getFavoritesApi, removeFavoriteApi } from "../services/api";
 
 function Favorites() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const favorites = useSelector((state) => state.favorites || []);
+  const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      getFavoritesApi()
+        .then((res) => dispatch(setFavorites(res || [])))
+        .catch(() => {});
+    }
+  }, [isLoggedIn, dispatch]);
 
   const handleAddToCart = (medicine) => {
+    if ((medicine.stock ?? 0) <= 0) {
+      toast.warning(`"${medicine.name}" is out of stock.`);
+      return;
+    }
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     toast.success(`"${medicine.name}" added to your Cart! 🛒`);
   };
 
   const handleBuyNow = (medicine) => {
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    if ((medicine.stock ?? 0) <= 0) {
+      toast.warning(`"${medicine.name}" is out of stock.`);
+      return;
+    }
     if (!isLoggedIn) {
       toast.warning("Please log in to proceed to checkout.");
       navigate("/login", { state: { from: "/checkout" } });
       return;
     }
-    navigate("/checkout", {
-      state: { directItem: { ...medicine, quantity: 1 } }
-    });
+    navigate("/checkout", { state: { directItem: { ...medicine, quantity: 1 } } });
   };
 
-  const handleRemove = (medicine) => {
+  const handleRemove = async (medicine) => {
+    if (isLoggedIn) {
+      try {
+        const updated = await removeFavoriteApi(medicine.id);
+        dispatch(setFavorites(updated));
+        toast.info(`"${medicine.name}" removed from Favorites`);
+        return;
+      } catch {}
+    }
     dispatch(removeFavorite(medicine.id));
     toast.info(`"${medicine.name}" removed from Favorites`);
   };
@@ -66,7 +90,13 @@ function Favorites() {
             <div key={medicine.id} className="fav-med-card">
               <div className="fav-media-box">
                 <Link to={`/medicines/${medicine.id}`}>
-                  <img src={medicine.image} alt={medicine.name} />
+                  <img
+                    src={medicine.image}
+                    alt={medicine.name}
+                    onError={(e) => {
+                      e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400";
+                    }}
+                  />
                 </Link>
                 <button
                   type="button"
@@ -106,10 +136,7 @@ function Favorites() {
                   >
                     ⚡ Buy Now
                   </button>
-                  <Link
-                    to={`/medicines/${medicine.id}`}
-                    className="fav-details-btn"
-                  >
+                  <Link to={`/medicines/${medicine.id}`} className="fav-details-btn">
                     Details
                   </Link>
                 </div>

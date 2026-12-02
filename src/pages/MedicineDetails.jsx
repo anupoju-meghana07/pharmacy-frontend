@@ -2,20 +2,19 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import { fetchMedicineById, initMedicines } from "../services/medicineService";
-import { addFavorite, removeFavorite } from "../features/favoritesSlice";
-import { addWishlist, removeWishlist } from "../features/wishlistSlice";
+import { fetchMedicineById } from "../services/medicineService";
+import { addFavorite, removeFavorite, setFavorites } from "../features/favoritesSlice";
+import { addWishlist, removeWishlist, setWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
 import { isAuthorizedAdmin } from "../services/authService";
+import { addFavoriteApi, removeFavoriteApi, addWishlistApi, removeWishlistApi } from "../services/api";
 
 function MedicineDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const [medicine, setMedicine] = useState(() => {
-    const all = initMedicines();
-    return all.find((m) => String(m.id) === String(id)) || null;
-  });
+  const [medicine, setMedicine] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   const favorites = useSelector((state) => state.favorites || []);
   const wishlist = useSelector((state) => state.wishlist || []);
@@ -24,42 +23,56 @@ function MedicineDetails() {
   const isWishlisted = medicine ? wishlist.some((item) => String(item.id) === String(medicine.id)) : false;
 
   const user = JSON.parse(localStorage.getItem("user") || "null");
-  const isAdmin = isAuthorizedAdmin(user?.email);
+  const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
+  const isAdmin = isLoggedIn && isAuthorizedAdmin(user?.email, user);
 
   useEffect(() => {
-    getMedicine();
+    async function loadDetail() {
+      setLoading(true);
+      try {
+        const data = await fetchMedicineById(id);
+        setMedicine(data);
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadDetail();
   }, [id]);
 
-  async function getMedicine() {
-    try {
-      const data = await fetchMedicineById(id);
-      setMedicine(data);
-    } catch (error) {
-      console.log(error);
-    }
-  }
+  const outOfStock = (medicine?.stock ?? 0) <= 0;
 
   const handleAddToCart = () => {
-    if (!medicine) return;
+    if (!medicine || outOfStock) return;
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     toast.success(`"${medicine.name}" added to your Cart! 🛒`);
   };
 
   const handleBuyNow = () => {
-    if (!medicine) return;
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    if (!medicine || outOfStock) return;
     if (!isLoggedIn) {
       toast.warning("Please log in to proceed to checkout.");
       navigate("/login", { state: { from: "/checkout" } });
       return;
     }
-    navigate("/checkout", {
-      state: { directItem: { ...medicine, quantity: 1 } }
-    });
+    navigate("/checkout", { state: { directItem: { ...medicine, quantity: 1 } } });
   };
 
-  const handleWishlistToggle = () => {
+  const handleWishlistToggle = async () => {
     if (!medicine) return;
+    if (isLoggedIn) {
+      try {
+        const updated = isWishlisted
+          ? await removeWishlistApi(medicine.id)
+          : await addWishlistApi(medicine.id);
+        dispatch(setWishlist(updated));
+        toast[isWishlisted ? "info" : "success"](
+          isWishlisted ? `"${medicine.name}" removed from Wishlist` : `"${medicine.name}" saved to Wishlist! ❤️`
+        );
+        return;
+      } catch {}
+    }
     if (isWishlisted) {
       dispatch(removeWishlist(medicine.id));
       toast.info(`"${medicine.name}" removed from Wishlist`);
@@ -69,8 +82,20 @@ function MedicineDetails() {
     }
   };
 
-  const handleFavoriteToggle = () => {
+  const handleFavoriteToggle = async () => {
     if (!medicine) return;
+    if (isLoggedIn) {
+      try {
+        const updated = isFavorite
+          ? await removeFavoriteApi(medicine.id)
+          : await addFavoriteApi(medicine.id);
+        dispatch(setFavorites(updated));
+        toast[isFavorite ? "info" : "success"](
+          isFavorite ? `"${medicine.name}" removed from Favorites` : `"${medicine.name}" saved to Favorites! ⭐`
+        );
+        return;
+      } catch {}
+    }
     if (isFavorite) {
       dispatch(removeFavorite(medicine.id));
       toast.info(`"${medicine.name}" removed from Favorites`);
@@ -80,8 +105,18 @@ function MedicineDetails() {
     }
   };
 
-  if (!medicine) {
+  if (loading) {
     return <h2 style={{ textAlign: "center", padding: "50px" }}>Loading medicine details...</h2>;
+  }
+
+  if (!medicine) {
+    return (
+      <div className="empty-state-card" style={{ margin: "50px auto" }}>
+        <h2>Medicine Not Found</h2>
+        <p>The requested medicine formulation is unavailable.</p>
+        <Link to="/medicines" className="primary-action-btn">Back to Catalog</Link>
+      </div>
+    );
   }
 
   return (
@@ -96,22 +131,23 @@ function MedicineDetails() {
       <h1>{medicine.name}</h1>
       <p>{medicine.description}</p>
 
-      {/* Action Buttons: Cart, Buy Now, Wishlist, Favorites */}
       <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", margin: "20px 0" }}>
         <button
           type="button"
           onClick={handleAddToCart}
+          disabled={outOfStock}
           className="fav-add-cart-btn"
-          style={{ padding: "12px 26px", fontSize: "15px", borderRadius: "8px" }}
+          style={{ padding: "12px 26px", fontSize: "15px", borderRadius: "8px", opacity: outOfStock ? 0.5 : 1 }}
         >
-          🛒 Add to Cart
+          🛒 {outOfStock ? "Out of Stock" : "Add to Cart"}
         </button>
 
         <button
           type="button"
           onClick={handleBuyNow}
+          disabled={outOfStock}
           className="med-buy-now-btn"
-          style={{ padding: "12px 26px", fontSize: "15px", borderRadius: "8px", border: "none" }}
+          style={{ padding: "12px 26px", fontSize: "15px", borderRadius: "8px", border: "none", opacity: outOfStock ? 0.5 : 1 }}
         >
           ⚡ Buy Now
         </button>
@@ -136,7 +172,7 @@ function MedicineDetails() {
 
         {isAdmin && (
           <Link
-            to={`/edit-medicine/${medicine.id}`}
+            to="/admin/medicines"
             style={{
               padding: "12px 20px",
               background: "#eff6ff",
@@ -149,7 +185,7 @@ function MedicineDetails() {
               alignItems: "center"
             }}
           >
-            ✏️ Edit Medicine
+            ⚙️ Manage in Admin Panel
           </Link>
         )}
       </div>
@@ -166,13 +202,13 @@ function MedicineDetails() {
       <h3>Manufacturer</h3>
       <p>{medicine.manufacturer}</p>
 
-      <h3>Expiry Date</h3>
-      <p>{medicine.expiryDate}</p>
+      <h3>Nearest FEFO Expiry Date</h3>
+      <p>{medicine.expiryDate || "Restocking soon"}</p>
 
       <h3>Strength</h3>
       <p>{medicine.strength}</p>
 
-      <h3>Stock</h3>
+      <h3>Available Non-Expired Stock</h3>
       <p>{medicine.stock} Units Available</p>
 
       <h3>Price</h3>
@@ -191,9 +227,7 @@ function MedicineDetails() {
       <h3>Key Information & Clinical Instructions</h3>
       <ul>
         {medicine.features && medicine.features.length > 0 ? (
-          medicine.features.map((feature, index) => (
-            <li key={index}>{feature}</li>
-          ))
+          medicine.features.map((feature, index) => <li key={index}>{feature}</li>)
         ) : (
           <li>Standard clinical pharmacy formulation item</li>
         )}

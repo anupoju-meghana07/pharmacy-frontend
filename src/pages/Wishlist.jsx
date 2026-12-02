@@ -1,33 +1,66 @@
+import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { removeWishlist } from "../features/wishlistSlice";
+import { removeWishlist, setWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
+import { getWishlistApi, removeWishlistApi } from "../services/api";
 
 function Wishlist() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const wishlist = useSelector((state) => state.wishlist || []);
+  const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
 
-  const handleMoveToCart = (medicine) => {
+  useEffect(() => {
+    if (isLoggedIn) {
+      getWishlistApi()
+        .then((res) => dispatch(setWishlist(res || [])))
+        .catch(() => {});
+    }
+  }, [isLoggedIn, dispatch]);
+
+  const handleMoveToCart = async (medicine) => {
+    if ((medicine.stock ?? 0) <= 0) {
+      toast.warning(`"${medicine.name}" is currently out of stock.`);
+      return;
+    }
     dispatch(addToCart({ ...medicine, quantity: 1 }));
-    dispatch(removeWishlist(medicine.id));
+    if (isLoggedIn) {
+      try {
+        const updated = await removeWishlistApi(medicine.id);
+        dispatch(setWishlist(updated));
+      } catch {
+        dispatch(removeWishlist(medicine.id));
+      }
+    } else {
+      dispatch(removeWishlist(medicine.id));
+    }
     toast.success(`Moved "${medicine.name}" to your Cart! 🛒`);
   };
 
   const handleBuyNow = (medicine) => {
-    const isLoggedIn = localStorage.getItem("isLoggedIn") === "true";
+    if ((medicine.stock ?? 0) <= 0) {
+      toast.warning(`"${medicine.name}" is currently out of stock.`);
+      return;
+    }
     if (!isLoggedIn) {
       toast.warning("Please log in to proceed to checkout.");
       navigate("/login", { state: { from: "/checkout" } });
       return;
     }
-    navigate("/checkout", {
-      state: { directItem: { ...medicine, quantity: 1 } }
-    });
+    navigate("/checkout", { state: { directItem: { ...medicine, quantity: 1 } } });
   };
 
-  const handleRemove = (medicine) => {
+  const handleRemove = async (medicine) => {
+    if (isLoggedIn) {
+      try {
+        const updated = await removeWishlistApi(medicine.id);
+        dispatch(setWishlist(updated));
+        toast.info(`"${medicine.name}" removed from Wishlist`);
+        return;
+      } catch {}
+    }
     dispatch(removeWishlist(medicine.id));
     toast.info(`"${medicine.name}" removed from Wishlist`);
   };
@@ -70,7 +103,13 @@ function Wishlist() {
               <div key={medicine.id} className="wishlist-card-enhanced">
                 <div className="wishlist-media-box">
                   <Link to={`/medicines/${medicine.id}`}>
-                    <img src={medicine.image} alt={medicine.name} />
+                    <img
+                      src={medicine.image}
+                      alt={medicine.name}
+                      onError={(e) => {
+                        e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400";
+                      }}
+                    />
                   </Link>
                   <button
                     type="button"

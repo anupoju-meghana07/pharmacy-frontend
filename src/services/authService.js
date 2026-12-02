@@ -1,169 +1,117 @@
-import api from "./api";
+import {
+  registerApi,
+  loginApi,
+  logoutApi,
+  getCurrentUserProfile
+} from "./api";
 
-const USERS_STORAGE_KEY = "pharma_users";
-
-const isLocalhost =
-  typeof window !== "undefined" &&
-  (window.location.hostname === "localhost" ||
-   window.location.hostname === "127.0.0.1");
-
-// Dedicated Administrator Accounts
+// Exclusive Sole Administrator Account
 export const PRIMARY_ADMIN_EMAIL = "anupojumeghana07@gmail.com";
-export const FALLBACK_ADMIN_EMAIL = "admin@pharma.com";
 
-// Check if an email has authorized Administrator privileges
-export function isAuthorizedAdmin(email) {
+export function isAuthorizedAdmin(email, userObj = null) {
   if (!email) return false;
-  const clean = email.trim().toLowerCase();
-  return (
-    clean === PRIMARY_ADMIN_EMAIL.toLowerCase() ||
-    clean === FALLBACK_ADMIN_EMAIL.toLowerCase()
-  );
+  const emailMatches = email.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase();
+  if (!emailMatches) return false;
+  if (userObj && userObj.role) {
+    return userObj.role === "admin" || userObj.is_authorized_admin === true;
+  }
+  return true;
 }
 
-const DEFAULT_USERS = [
-  {
-    id: "1",
-    name: "Meghana (Admin)",
-    email: PRIMARY_ADMIN_EMAIL,
-    password: "Megha@123",
-    role: "admin"
-  },
-  {
-    id: "2",
-    name: "Pharmacy Admin",
-    email: FALLBACK_ADMIN_EMAIL,
-    password: "admin123",
-    role: "admin"
-  },
-  {
-    id: "3",
-    name: "Demo Customer",
-    email: "user@pharma.com",
-    password: "user123",
-    role: "user"
-  }
-];
-
-// Initialize users storage and enforce admin authority
-export function initUsers() {
+export function getStoredUser() {
   try {
-    const stored = localStorage.getItem(USERS_STORAGE_KEY);
-    let usersList = stored ? JSON.parse(stored) : null;
-
-    if (!Array.isArray(usersList) || usersList.length === 0) {
-      usersList = DEFAULT_USERS;
-    } else {
-      // Ensure Meghana is in the list as admin
-      const meghaExists = usersList.find(
-        (u) => u.email.toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase()
-      );
-      if (!meghaExists) {
-        usersList.push(DEFAULT_USERS[0]);
-      }
-
-      // Sanitize all users: ONLY authorized admin emails receive role "admin", everyone else is strictly "user"
-      usersList = usersList.map((u) => ({
-        ...u,
-        role: isAuthorizedAdmin(u.email) ? "admin" : "user"
-      }));
-    }
-
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersList));
-
-    // Also sanitize current active session if not authorized admin
-    try {
-      const currentUser = JSON.parse(localStorage.getItem("user") || "null");
-      if (currentUser) {
-        const isAdmin = isAuthorizedAdmin(currentUser.email);
-        localStorage.setItem("userRole", isAdmin ? "admin" : "user");
-        localStorage.setItem("isAdmin", isAdmin ? "true" : "false");
-      }
-    } catch {
-      // ignore
-    }
-
-    return usersList;
+    return JSON.parse(localStorage.getItem("user") || "null");
   } catch {
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(DEFAULT_USERS));
-    return DEFAULT_USERS;
+    return null;
   }
 }
 
-// Register user
-// Note: ONLY Meghana (anupojumeghana07@gmail.com / admin@pharma.com) receives the admin role.
-// Any other registration (multiple customers) is strictly registered as a customer/user.
-export async function registerUser({ name, email, password }) {
-  const users = initUsers();
-  const cleanEmail = email.trim().toLowerCase();
+export function persistSession(token, userOut) {
+  const isAdmin =
+    userOut?.role === "admin" &&
+    isAuthorizedAdmin(userOut?.email, userOut);
 
-  const exists = users.find((u) => u.email.toLowerCase() === cleanEmail);
-  if (exists) {
-    throw new Error("This email is already registered. Please log in.");
-  }
-
-  const role = isAuthorizedAdmin(cleanEmail) ? "admin" : "user";
-  const newUser = {
-    id: String(Date.now()),
-    name: name.trim(),
-    email: cleanEmail,
-    password: password,
-    role: role
+  const normalizedUser = {
+    ...userOut,
+    name: userOut.full_name || userOut.name,
+    role: isAdmin ? "admin" : "customer",
   };
 
-  users.push(newUser);
-  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-
-  // Also attempt API save in background if running locally with backend
-  if (isLocalhost) {
-    try {
-      await api.post("/users", newUser, { timeout: 2000 });
-    } catch (err) {
-      console.warn("Backend offline; registered user locally in browser storage:", err.message);
-    }
+  if (token) {
+    localStorage.setItem("pharma_access_token", token);
   }
-
-  return newUser;
+  localStorage.setItem("user", JSON.stringify(normalizedUser));
+  localStorage.setItem("userRole", normalizedUser.role);
+  localStorage.setItem("isAdmin", isAdmin ? "true" : "false");
+  localStorage.setItem("isLoggedIn", "true");
+  window.dispatchEvent(new Event("authChange"));
+  return normalizedUser;
 }
 
-// Login user
-export async function loginUser(email, password) {
-  const users = initUsers();
-  const cleanEmail = email.trim().toLowerCase();
+export function clearSession() {
+  localStorage.removeItem("pharma_access_token");
+  localStorage.removeItem("user");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("isAdmin");
+  localStorage.removeItem("isLoggedIn");
+  window.dispatchEvent(new Event("authChange"));
+}
 
-  // 1. Direct check in local users store
-  const localMatch = users.find(
-    (u) => u.email.toLowerCase() === cleanEmail && u.password === password
-  );
-
-  if (localMatch) {
-    const role = isAuthorizedAdmin(localMatch.email) ? "admin" : "user";
-    return {
-      ...localMatch,
-      role: role
-    };
+function extractErrorMessage(err, fallback) {
+  const detail = err.response?.data?.detail;
+  if (Array.isArray(detail)) {
+    return detail.map((d) => d?.msg || JSON.stringify(d)).join(", ") || fallback;
   }
+  if (typeof detail === "string" && detail.trim()) {
+    return detail;
+  }
+  return err.message || fallback;
+}
 
-  // 2. Try online API check if running locally with backend
-  if (isLocalhost) {
+export async function registerUser({ name, email, password }) {
+  try {
+    const data = await registerApi({ name: name.trim(), email: email.trim(), password });
+    return data.user;
+  } catch (err) {
+    throw new Error(extractErrorMessage(err, "Registration failed."), { cause: err });
+  }
+}
+
+export async function loginUser(email, password) {
+  try {
+    const data = await loginApi(email.trim(), password);
+    return persistSession(data.access_token, data.user);
+  } catch (err) {
+    const status = err.response?.status;
+    if (status === 401 || status === 403) {
+      return null;
+    }
+    throw new Error(extractErrorMessage(err, "Unable to connect to authentication server."), { cause: err });
+  }
+}
+
+export async function verifyActiveSession() {
+  const token = localStorage.getItem("pharma_access_token");
+  if (!token) {
+    return null;
+  }
+  try {
+    const profile = await getCurrentUserProfile();
+    return persistSession(token, profile);
+  } catch {
+    clearSession();
+    return null;
+  }
+}
+
+export async function logoutUser() {
+  const token = localStorage.getItem("pharma_access_token");
+  clearSession();
+  if (token) {
     try {
-      const res = await api.get(
-        `/users?email=${encodeURIComponent(cleanEmail)}&password=${encodeURIComponent(password)}`,
-        { timeout: 2000 }
-      );
-      if (res.data && res.data.length > 0) {
-        const apiUser = res.data[0];
-        const role = isAuthorizedAdmin(apiUser.email) ? "admin" : "user";
-        const sanitizedUser = { ...apiUser, role: role };
-        // Save locally
-        users.push(sanitizedUser);
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-        return sanitizedUser;
-      }
-    } catch (err) {
-      console.warn("Backend API check failed:", err.message);
+      await logoutApi();
+    } catch {
+      // Ignore post-clear logout API failure
     }
   }
-
-  return null;
 }

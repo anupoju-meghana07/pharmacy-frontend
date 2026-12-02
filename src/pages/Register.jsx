@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
-import { registerUser, isAuthorizedAdmin } from "../services/authService";
+import { registerUser } from "../services/authService";
 
 function Register() {
   const navigate = useNavigate();
@@ -25,22 +25,20 @@ function Register() {
       toast.warning("Please fill in all registration fields.");
       return;
     }
+    if (user.password.length < 6) {
+      toast.warning("Password must be at least 6 characters.");
+      return;
+    }
 
     try {
       setIsSubmitting(true);
-      const registered = await registerUser({
+      await registerUser({
         name: user.name,
         email: user.email,
         password: user.password
       });
 
-      const isAdmin = isAuthorizedAdmin(registered.email);
-      if (isAdmin) {
-        toast.success("Registration Successful! 🎉 Administrator account recognized for Meghana. Please log in.");
-      } else {
-        toast.success("Registration Successful! 🎉 Customer account created. Please log in.");
-      }
-
+      toast.success("Registration Successful! 🎉 Customer account created in database. Please log in.");
       navigate("/login");
     } catch (error) {
       toast.error(error.message || "Registration failed. Please try again.");
@@ -64,7 +62,7 @@ function Register() {
           <input
             type="text"
             name="name"
-            placeholder="e.g. Megha Anupoju"
+            placeholder="e.g. Customer Name"
             value={user.name}
             onChange={handleChange}
             required
@@ -76,7 +74,7 @@ function Register() {
           <input
             type="email"
             name="email"
-            placeholder="e.g. megha@gmail.com"
+            placeholder="e.g. customer@gmail.com"
             value={user.email}
             onChange={handleChange}
             required
@@ -88,7 +86,7 @@ function Register() {
           <input
             type="password"
             name="password"
-            placeholder="Create secure password"
+            placeholder="Minimum 6 characters"
             value={user.password}
             onChange={handleChange}
             required
@@ -104,7 +102,7 @@ function Register() {
         </p>
 
         <div style={{ marginTop: "16px", padding: "10px 14px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "12px", color: "#64748b" }}>
-          ℹ️ Multiple users can register customer accounts freely. Only the designated administrator (Meghana) will be granted Admin Panel access upon logging in.
+          ℹ️ All new accounts are securely stored in MySQL as Customer accounts with full shopping, wishlist, favorites, and order tracking access. Admin Panel access is exclusively restricted to the store administrator.
         </div>
       </div>
     </div>

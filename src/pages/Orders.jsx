@@ -3,25 +3,36 @@ import { Link, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
 import { addToCart } from "../features/cartSlice";
+import { getMyOrdersApi } from "../services/api";
 
 function Orders() {
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
   useEffect(() => {
-    try {
-      const savedOrders = JSON.parse(localStorage.getItem("orders") || "[]");
-      setOrders(savedOrders);
-    } catch {
-      setOrders([]);
-    }
+    setLoading(true);
+    getMyOrdersApi()
+      .then((res) => setOrders(res || []))
+      .catch(() => {
+        toast.error("Could not load your orders.");
+        setOrders([]);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const handleReorder = (orderItems) => {
     if (!orderItems || orderItems.length === 0) return;
     orderItems.forEach((item) => {
-      dispatch(addToCart({ ...item, quantity: item.quantity || 1 }));
+      dispatch(addToCart({
+        id: item.medicine_id || item.id,
+        name: item.name,
+        brand: item.brand,
+        image: item.image,
+        price: item.price,
+        quantity: item.quantity || 1
+      }));
     });
     toast.success("All items from this order have been added to your Cart! 🛒");
     navigate("/cart");
@@ -34,7 +45,7 @@ function Orders() {
           <span className="page-subtag">Healthcare Purchase History</span>
           <h1>📦 My Medicine Orders ({orders.length})</h1>
           <p className="page-desc">
-            Track your ongoing pharmacy deliveries, review past prescriptions, and view clinical receipts.
+            Track your ongoing pharmacy deliveries, review FEFO batch receipts, and reorder prescriptions.
           </p>
         </div>
 
@@ -45,7 +56,11 @@ function Orders() {
         )}
       </div>
 
-      {orders.length === 0 ? (
+      {loading ? (
+        <div style={{ textAlign: "center", padding: "50px", color: "#64748b" }}>
+          Loading your verified orders from database...
+        </div>
+      ) : orders.length === 0 ? (
         <div className="empty-state-card">
           <div className="empty-state-icon">📦</div>
           <h2>No Past Orders Found</h2>
@@ -74,7 +89,6 @@ function Orders() {
               </div>
 
               <div className="order-history-body">
-                {/* Medicines List */}
                 <div className="order-history-items">
                   <h4 className="section-small-title">Prescription Items ({order.items?.length || 0})</h4>
                   <div className="history-items-grid">
@@ -89,10 +103,12 @@ function Orders() {
                         />
                         <div className="history-item-info">
                           <h4>{item.name}</h4>
-                          <p className="item-brand-text">Brand: {item.brand}</p>
+                          <p className="item-brand-text">
+                            Brand: {item.brand} {item.batch_number ? `• Batch #${item.batch_number}` : ""}
+                          </p>
                           <p className="item-qty-text">Quantity: {item.quantity || 1} packs</p>
                           <p className="history-price">
-                            ₹{((item.price || 0) * (item.quantity || 1)).toLocaleString("en-IN")}
+                            ₹{(Number(item.total_price) || (item.price || 0) * (item.quantity || 1)).toLocaleString("en-IN")}
                           </p>
                         </div>
                       </div>
@@ -100,42 +116,28 @@ function Orders() {
                   </div>
                 </div>
 
-                {/* Delivery & Payment Summary */}
                 <div className="order-history-details">
                   <div className="order-detail-block">
                     <h4>📍 Delivery Address</h4>
                     <p><strong>{order.shippingAddress?.fullName}</strong></p>
                     <p>{order.shippingAddress?.street}</p>
                     <p>
-                      {order.shippingAddress?.city}, {order.shippingAddress?.state} -{" "}
-                      {order.shippingAddress?.pincode}
+                      {order.shippingAddress?.city}, {order.shippingAddress?.state} - {order.shippingAddress?.pincode}
                     </p>
                     <p>Phone: +91 {order.shippingAddress?.phone}</p>
                   </div>
 
                   <div className="order-meta-info">
-                    <p>
-                      <strong>💳 Payment Mode:</strong> {order.paymentMethod}
-                    </p>
-                    <p>
-                      <strong>🚚 Estimated Delivery:</strong> {order.estimatedDelivery}
-                    </p>
+                    <p><strong>💳 Payment Mode:</strong> {order.paymentMethod}</p>
+                    <p><strong>🚚 Estimated Delivery:</strong> {order.estimatedDelivery}</p>
                   </div>
 
                   <div className="order-history-actions">
-                    <Link
-                      to={`/order-success/${order.orderId}`}
-                      state={{ order }}
-                      className="view-receipt-link"
-                    >
+                    <Link to={`/order-success/${order.orderId}`} state={{ order }} className="view-receipt-link">
                       📄 View Full Receipt
                     </Link>
 
-                    <button
-                      type="button"
-                      className="reorder-action-btn"
-                      onClick={() => handleReorder(order.items)}
-                    >
+                    <button type="button" className="reorder-action-btn" onClick={() => handleReorder(order.items)}>
                       🔄 Reorder Items
                     </button>
                   </div>

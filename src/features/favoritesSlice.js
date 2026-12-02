@@ -13,36 +13,33 @@ const favoritesSlice = createSlice({
   name: "favorites",
   initialState: loadFavorites(),
   reducers: {
+    setFavorites: (state, action) => {
+      const next = Array.isArray(action.payload) ? action.payload : [];
+      try {
+        localStorage.setItem("favorites", JSON.stringify(next));
+      } catch {}
+      return next;
+    },
     addFavorite: (state, action) => {
-      const exists = state.find(
-        (med) => String(med.id) === String(action.payload.id)
-      );
+      const exists = state.find((med) => String(med.id) === String(action.payload.id));
       if (!exists) {
         state.push(action.payload);
         try {
           localStorage.setItem("favorites", JSON.stringify(state));
-        } catch (e) {
-          console.error(e);
-        }
+        } catch {}
       }
     },
     removeFavorite: (state, action) => {
-      const updated = state.filter(
-        (med) => String(med.id) !== String(action.payload)
-      );
+      const updated = state.filter((med) => String(med.id) !== String(action.payload));
       try {
         localStorage.setItem("favorites", JSON.stringify(updated));
-      } catch (e) {
-        console.error(e);
-      }
+      } catch {}
       return updated;
     }
   }
 });
 
-export const { addFavorite, removeFavorite } = favoritesSlice.actions;
-
-// Aliases for backward compatibility
+export const { setFavorites, addFavorite, removeFavorite } = favoritesSlice.actions;
 export const addFavorites = addFavorite;
 export const removeFavorites = removeFavorite;
 

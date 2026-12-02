@@ -1,21 +1,22 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { fetchAllMedicines, initMedicines } from "../services/medicineService";
+import { fetchAllMedicines } from "../services/medicineService";
 import MedicineCard from "../components/MedicineCard.jsx";
 
 function Home() {
   const navigate = useNavigate();
-  const [featuredMedicines, setFeaturedMedicines] = useState(() => initMedicines().slice(0, 4));
+  const [featuredMedicines, setFeaturedMedicines] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadMedicines() {
       try {
         const data = await fetchAllMedicines();
-        if (data && data.length > 0) {
-          setFeaturedMedicines(data.slice(0, 4));
-        }
+        setFeaturedMedicines((data || []).slice(0, 4));
       } catch (error) {
         console.error("Could not load featured medicines for home page:", error);
+      } finally {
+        setLoading(false);
       }
     }
     loadMedicines();
@@ -89,7 +90,7 @@ function Home() {
             </div>
             <div className="hero-stat-item">
               <strong>100%</strong>
-              <span>Batch & Expiry Checked</span>
+              <span>FEFO Batch & Expiry Checked</span>
             </div>
             <div className="hero-stat-item">
               <strong>99.8%</strong>
@@ -112,7 +113,7 @@ function Home() {
             <div
               key={cat.name}
               className="category-card"
-              onClick={() => navigate("/medicines")}
+              onClick={() => navigate(`/medicines?category=${encodeURIComponent(cat.query)}`)}
             >
               <img src={cat.image} alt={cat.name} className="category-card-image" />
               <div className="category-card-overlay">
@@ -126,7 +127,7 @@ function Home() {
       </section>
 
       {/* Trending / Featured Medicines Section */}
-      {featuredMedicines.length > 0 && (
+      {!loading && featuredMedicines.length > 0 && (
         <section className="trending-products-section">
           <div className="trending-header-bar">
             <div>
@@ -135,7 +136,7 @@ function Home() {
               <p className="section-desc">Top prescribed and frequently refilled medical essentials</p>
             </div>
             <Link to="/medicines" className="view-all-link">
-              View All Medicines (10+) →
+              View All Medicines →
             </Link>
           </div>
 
@@ -196,7 +197,7 @@ function Home() {
           <div className="perk-box">
             <div className="perk-circle-icon">🛡️</div>
             <h3>Batch & Expiry Traceability</h3>
-            <p>100% batch traceability with automated expiry warnings to ensure patient safety always.</p>
+            <p>100% FEFO batch traceability with automated expiry protection to ensure patient safety always.</p>
           </div>
         </div>
       </section>

@@ -1,16 +1,49 @@
-import Navbar from "./components/Navbar";
-import AppRoutes from "./routes/AppRoutes";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import { useDispatch } from "react-redux";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import Navbar from "./components/Navbar";
+import AppRoutes from "./routes/AppRoutes";
+import { ToastProvider } from "./context/ToastContext";
+import { verifyActiveSession } from "./services/authService";
+import { getFavoritesApi, getWishlistApi } from "./services/api";
+import { setFavorites } from "./features/favoritesSlice";
+import { setWishlist } from "./features/wishlistSlice";
 
 function App() {
-  return (
-    <div className="app-wrapper">
-      <Navbar />
+  const location = useLocation();
+  const dispatch = useDispatch();
+  const isAdminRoute = location.pathname.startsWith("/admin");
 
-      <main className="main-content-area">
+  useEffect(() => {
+    async function initSession() {
+      const user = await verifyActiveSession();
+      if (user) {
+        try {
+          const [favs, wish] = await Promise.all([getFavoritesApi(), getWishlistApi()]);
+          dispatch(setFavorites(favs || []));
+          dispatch(setWishlist(wish || []));
+        } catch {
+          // ignore
+        }
+      }
+    }
+    initSession();
+  }, [dispatch]);
+
+  return (
+    <ToastProvider>
+      {isAdminRoute ? (
         <AppRoutes />
-      </main>
+      ) : (
+        <div className="app-wrapper">
+          <Navbar />
+          <main className="main-content-area">
+            <AppRoutes />
+          </main>
+        </div>
+      )}
 
       <ToastContainer
         position="top-right"
@@ -24,7 +57,7 @@ function App() {
         pauseOnHover
         theme="colored"
       />
-    </div>
+    </ToastProvider>
   );
 }
 
