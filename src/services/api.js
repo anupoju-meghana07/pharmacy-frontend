@@ -1,6 +1,9 @@
 import axios from "axios";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? "";
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "").trim();
+
+// True when a backend URL is explicitly configured (e.g. Render) or running in local Vite dev (proxied to 127.0.0.1:8000)
+export const hasBackendConnection = () => Boolean(API_BASE_URL) || import.meta.env.DEV;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -14,7 +17,7 @@ const api = axios.create({
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("pharma_access_token");
-    if (token) {
+    if (token && token !== "offline-demo-token") {
       config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
@@ -22,9 +25,18 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response Interceptor: Clear stale tokens on 401
+// Response Interceptor: Guard against HTML SPA fallbacks and clear stale tokens on 401
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const contentType = response.headers?.["content-type"] || "";
+    if (
+      typeof response.data === "string" &&
+      (contentType.includes("text/html") || response.data.trimStart().startsWith("<"))
+    ) {
+      return Promise.reject(new Error("Backend API returned HTML instead of JSON. Configure VITE_API_URL."));
+    }
+    return response;
+  },
   (error) => {
     if (error.response && error.response.status === 401) {
       const hadToken = !!localStorage.getItem("pharma_access_token");

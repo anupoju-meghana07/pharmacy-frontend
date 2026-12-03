@@ -4,21 +4,25 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { removeWishlist, setWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
-import { getWishlistApi, removeWishlistApi } from "../services/api";
+import { hasBackendConnection, getWishlistApi, removeWishlistApi } from "../services/api";
 
 function Wishlist() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const wishlist = useSelector((state) => state.wishlist || []);
-  const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
+  const token = localStorage.getItem("pharma_access_token");
+  const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
+  const canSyncBackend = isLoggedIn && token !== "offline-demo-token" && hasBackendConnection();
 
   useEffect(() => {
-    if (isLoggedIn) {
+    if (canSyncBackend) {
       getWishlistApi()
-        .then((res) => dispatch(setWishlist(res || [])))
+        .then((res) => {
+          if (Array.isArray(res)) dispatch(setWishlist(res));
+        })
         .catch(() => {});
     }
-  }, [isLoggedIn, dispatch]);
+  }, [canSyncBackend, dispatch]);
 
   const handleMoveToCart = async (medicine) => {
     if ((medicine.stock ?? 0) <= 0) {
@@ -26,7 +30,7 @@ function Wishlist() {
       return;
     }
     dispatch(addToCart({ ...medicine, quantity: 1 }));
-    if (isLoggedIn) {
+    if (canSyncBackend) {
       try {
         const updated = await removeWishlistApi(medicine.id);
         dispatch(setWishlist(updated));
@@ -53,7 +57,7 @@ function Wishlist() {
   };
 
   const handleRemove = async (medicine) => {
-    if (isLoggedIn) {
+    if (canSyncBackend) {
       try {
         const updated = await removeWishlistApi(medicine.id);
         dispatch(setWishlist(updated));

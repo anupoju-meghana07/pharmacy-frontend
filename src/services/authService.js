@@ -1,4 +1,5 @@
 import {
+  hasBackendConnection,
   registerApi,
   loginApi,
   logoutApi,
@@ -7,6 +8,16 @@ import {
 
 // Exclusive Sole Administrator Account
 export const PRIMARY_ADMIN_EMAIL = "anupojumeghana07@gmail.com";
+const LOCAL_USERS_KEY = "pharma_local_users";
+
+function getLocalUsers() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
 
 export function isAuthorizedAdmin(email, userObj = null) {
   if (!email) return false;
@@ -68,16 +79,72 @@ function extractErrorMessage(err, fallback) {
   return err.message || fallback;
 }
 
+function registerLocalCustomer({ name, email, password }) {
+  const cleanEmail = email.trim().toLowerCase();
+  if (cleanEmail === "user@pharma.com") {
+    throw new Error("Demo account already exists. Please use Log In.");
+  }
+  const users = getLocalUsers();
+  if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+    throw new Error("An account with this email already exists.");
+  }
+  const newUser = {
+    id: `local-${Date.now()}`,
+    name: name.trim(),
+    email: cleanEmail,
+    password,
+    role: "customer",
+  };
+  users.push(newUser);
+  localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
+  return { id: newUser.id, name: newUser.name, email: newUser.email, role: "customer" };
+}
+
+function loginLocalCustomer(email, password) {
+  const cleanEmail = email.trim().toLowerCase();
+  if (cleanEmail === PRIMARY_ADMIN_EMAIL.toLowerCase()) {
+    throw new Error("Admin Panel requires the live FastAPI backend (set VITE_API_URL). Use Demo Customer for storefront preview.");
+  }
+  if (cleanEmail === "user@pharma.com" && password === "user123") {
+    return persistSession("offline-demo-token", {
+      id: "demo-customer",
+      name: "Demo Customer",
+      email: "user@pharma.com",
+      role: "customer",
+    });
+  }
+  const users = getLocalUsers();
+  const match = users.find((u) => u.email.toLowerCase() === cleanEmail && u.password === password);
+  if (!match) {
+    return null;
+  }
+  return persistSession("offline-demo-token", {
+    id: match.id,
+    name: match.name,
+    email: match.email,
+    role: "customer",
+  });
+}
+
 export async function registerUser({ name, email, password }) {
+  if (!hasBackendConnection()) {
+    return registerLocalCustomer({ name, email, password });
+  }
   try {
     const data = await registerApi({ name: name.trim(), email: email.trim(), password });
     return data.user;
   } catch (err) {
+    if (!err.response) {
+      return registerLocalCustomer({ name, email, password });
+    }
     throw new Error(extractErrorMessage(err, "Registration failed."), { cause: err });
   }
 }
 
 export async function loginUser(email, password) {
+  if (!hasBackendConnection()) {
+    return loginLocalCustomer(email, password);
+  }
   try {
     const data = await loginApi(email.trim(), password);
     return persistSession(data.access_token, data.user);
@@ -85,6 +152,9 @@ export async function loginUser(email, password) {
     const status = err.response?.status;
     if (status === 401 || status === 403) {
       return null;
+    }
+    if (!err.response) {
+      return loginLocalCustomer(email, password);
     }
     throw new Error(extractErrorMessage(err, "Unable to connect to authentication server."), { cause: err });
   }
@@ -94,6 +164,9 @@ export async function verifyActiveSession() {
   const token = localStorage.getItem("pharma_access_token");
   if (!token) {
     return null;
+  }
+  if (token === "offline-demo-token" || !hasBackendConnection()) {
+    return getStoredUser();
   }
   try {
     const profile = await getCurrentUserProfile();
@@ -107,7 +180,7 @@ export async function verifyActiveSession() {
 export async function logoutUser() {
   const token = localStorage.getItem("pharma_access_token");
   clearSession();
-  if (token) {
+  if (token && token !== "offline-demo-token" && hasBackendConnection()) {
     try {
       await logoutApi();
     } catch {

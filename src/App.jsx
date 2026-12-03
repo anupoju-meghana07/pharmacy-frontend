@@ -7,7 +7,7 @@ import Navbar from "./components/Navbar";
 import AppRoutes from "./routes/AppRoutes";
 import { ToastProvider } from "./context/ToastContext";
 import { verifyActiveSession } from "./services/authService";
-import { getFavoritesApi, getWishlistApi } from "./services/api";
+import { hasBackendConnection, getFavoritesApi, getWishlistApi } from "./services/api";
 import { setFavorites } from "./features/favoritesSlice";
 import { setWishlist } from "./features/wishlistSlice";
 
@@ -19,11 +19,12 @@ function App() {
   useEffect(() => {
     async function initSession() {
       const user = await verifyActiveSession();
-      if (user) {
+      const token = localStorage.getItem("pharma_access_token");
+      if (user && token !== "offline-demo-token" && hasBackendConnection()) {
         try {
           const [favs, wish] = await Promise.all([getFavoritesApi(), getWishlistApi()]);
-          dispatch(setFavorites(favs || []));
-          dispatch(setWishlist(wish || []));
+          if (Array.isArray(favs)) dispatch(setFavorites(favs));
+          if (Array.isArray(wish)) dispatch(setWishlist(wish));
         } catch {
           // ignore
         }

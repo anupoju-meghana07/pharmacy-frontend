@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useParams, Link } from "react-router-dom";
-import { getOrderReceiptApi } from "../services/api";
+import { hasBackendConnection, getOrderReceiptApi } from "../services/api";
 
 function OrderSuccess() {
   const { orderId } = useParams();
@@ -10,11 +10,26 @@ function OrderSuccess() {
   const [loading, setLoading] = useState(!location.state?.order);
 
   useEffect(() => {
+    const findLocalOrder = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("orders") || "[]");
+        return Array.isArray(saved) ? saved.find((o) => String(o.orderId) === String(orderId)) || null : null;
+      } catch {
+        return null;
+      }
+    };
+
     if (!order && orderId) {
+      const token = localStorage.getItem("pharma_access_token");
+      if (!hasBackendConnection() || token === "offline-demo-token") {
+        setOrder(findLocalOrder());
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       getOrderReceiptApi(orderId)
         .then((res) => setOrder(res))
-        .catch(() => setOrder(null))
+        .catch(() => setOrder(findLocalOrder()))
         .finally(() => setLoading(false));
     }
   }, [order, orderId]);

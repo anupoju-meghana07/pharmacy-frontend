@@ -2,19 +2,25 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import { fetchMedicineById } from "../services/medicineService";
+import { fetchMedicineById, initMedicines } from "../services/medicineService";
 import { addFavorite, removeFavorite, setFavorites } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist, setWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
 import { isAuthorizedAdmin } from "../services/authService";
-import { addFavoriteApi, removeFavoriteApi, addWishlistApi, removeWishlistApi } from "../services/api";
+import { hasBackendConnection, addFavoriteApi, removeFavoriteApi, addWishlistApi, removeWishlistApi } from "../services/api";
 
 function MedicineDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const [medicine, setMedicine] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [medicine, setMedicine] = useState(() => {
+    const all = initMedicines();
+    return all.find((m) => String(m.id) === String(id)) || null;
+  });
+  const [loading, setLoading] = useState(() => {
+    const all = initMedicines();
+    return !all.some((m) => String(m.id) === String(id));
+  });
 
   const favorites = useSelector((state) => state.favorites || []);
   const wishlist = useSelector((state) => state.wishlist || []);
@@ -28,10 +34,11 @@ function MedicineDetails() {
 
   useEffect(() => {
     async function loadDetail() {
-      setLoading(true);
       try {
         const data = await fetchMedicineById(id);
-        setMedicine(data);
+        if (data && typeof data === "object" && !Array.isArray(data)) {
+          setMedicine(data);
+        }
       } catch (error) {
         console.error(error);
       } finally {
@@ -61,7 +68,7 @@ function MedicineDetails() {
 
   const handleWishlistToggle = async () => {
     if (!medicine) return;
-    if (isLoggedIn) {
+    if (isLoggedIn && hasBackendConnection()) {
       try {
         const updated = isWishlisted
           ? await removeWishlistApi(medicine.id)
@@ -84,7 +91,7 @@ function MedicineDetails() {
 
   const handleFavoriteToggle = async () => {
     if (!medicine) return;
-    if (isLoggedIn) {
+    if (isLoggedIn && hasBackendConnection()) {
       try {
         const updated = isFavorite
           ? await removeFavoriteApi(medicine.id)

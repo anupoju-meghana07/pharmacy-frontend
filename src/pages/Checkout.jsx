@@ -3,7 +3,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { clearCart } from "../features/cartSlice";
-import { placeOnlineOrderApi } from "../services/api";
+import { hasBackendConnection, placeOnlineOrderApi } from "../services/api";
 
 function Checkout() {
   const dispatch = useDispatch();
@@ -128,28 +128,78 @@ function Checkout() {
         ? `Net Banking (${selectedBank})`
         : "Cash on Delivery (COD)";
 
+    const buildLocalOrder = () => {
+      const orderId = `PH-${Math.floor(100000000 + Math.random() * 900000000)}`;
+      const now = new Date();
+      const delivery = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+      const localOrder = {
+        orderId,
+        orderDate: now.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+        estimatedDelivery: delivery.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+        status: "Confirmed",
+        shippingAddress: address,
+        paymentMethod: paymentLabel,
+        couponCode: couponCode.trim().toUpperCase() || null,
+        subtotal,
+        discount,
+        shipping,
+        totalAmount,
+        items: itemsToOrder.map((item) => ({
+          id: item.id,
+          medicine_id: item.id,
+          name: item.name,
+          brand: item.brand,
+          image: item.image,
+          price: Number(item.price) || 0,
+          quantity: Number(item.quantity || 1),
+          total_price: (Number(item.price) || 0) * Number(item.quantity || 1),
+        })),
+      };
+      const existing = JSON.parse(localStorage.getItem("orders") || "[]");
+      localStorage.setItem("orders", JSON.stringify([localOrder, ...(Array.isArray(existing) ? existing : [])]));
+      return localOrder;
+    };
+
     try {
       setIsProcessing(true);
-      setProcessingStep("Validating FEFO batch stock & expiry dates in MySQL...");
+      const token = localStorage.getItem("pharma_access_token");
+      const useOfflineOrder = !hasBackendConnection() || token === "offline-demo-token";
+      setProcessingStep(
+        useOfflineOrder
+          ? "Confirming prescription order & generating invoice..."
+          : "Validating FEFO batch stock & expiry dates in MySQL..."
+      );
 
-      const payload = {
-        items: itemsToOrder.map((item) => ({
-          medicine_id: Number(item.id),
-          quantity: Number(item.quantity || 1),
-        })),
-        shippingAddress: address,
-        paymentMethod,
-        paymentLabel,
-        couponCode: couponCode.trim().toUpperCase() || null,
-      };
-
-      const orderResult = await placeOnlineOrderApi(payload);
+      let orderResult;
+      if (useOfflineOrder) {
+        orderResult = buildLocalOrder();
+      } else {
+        const payload = {
+          items: itemsToOrder.map((item) => ({
+            medicine_id: Number(item.id),
+            quantity: Number(item.quantity || 1),
+          })),
+          shippingAddress: address,
+          paymentMethod,
+          paymentLabel,
+          couponCode: couponCode.trim().toUpperCase() || null,
+        };
+        try {
+          orderResult = await placeOnlineOrderApi(payload);
+        } catch (apiErr) {
+          if (!apiErr.response) {
+            orderResult = buildLocalOrder();
+          } else {
+            throw apiErr;
+          }
+        }
+      }
 
       if (!directItem) {
         dispatch(clearCart());
       }
 
-      toast.success("Order placed successfully! 🚚💊 FEFO batch allocation verified.");
+      toast.success("Order placed successfully! 🚚💊");
       navigate(`/order-success/${orderResult.orderId}`, {
         state: { order: orderResult }
       });

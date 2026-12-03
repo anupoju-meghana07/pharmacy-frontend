@@ -3,7 +3,7 @@ import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
 import { loginUser, isAuthorizedAdmin, PRIMARY_ADMIN_EMAIL } from "../services/authService";
-import { getFavoritesApi, getWishlistApi } from "../services/api";
+import { hasBackendConnection, getFavoritesApi, getWishlistApi } from "../services/api";
 import { setFavorites } from "../features/favoritesSlice";
 import { setWishlist } from "../features/wishlistSlice";
 
@@ -17,10 +17,14 @@ function Login() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function syncCustomerLists() {
+    const token = localStorage.getItem("pharma_access_token");
+    if (!hasBackendConnection() || token === "offline-demo-token") {
+      return;
+    }
     try {
       const [favs, wish] = await Promise.all([getFavoritesApi(), getWishlistApi()]);
-      dispatch(setFavorites(favs || []));
-      dispatch(setWishlist(wish || []));
+      if (Array.isArray(favs)) dispatch(setFavorites(favs));
+      if (Array.isArray(wish)) dispatch(setWishlist(wish));
     } catch {
       // Non-blocking sync
     }

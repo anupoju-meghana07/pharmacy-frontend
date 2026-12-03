@@ -5,7 +5,7 @@ import { addFavorite, removeFavorite, setFavorites } from "../features/favorites
 import { addWishlist, removeWishlist, setWishlist } from "../features/wishlistSlice";
 import { addToCart } from "../features/cartSlice";
 import { isAuthorizedAdmin } from "../services/authService";
-import { addFavoriteApi, removeFavoriteApi, addWishlistApi, removeWishlistApi } from "../services/api";
+import { hasBackendConnection, addFavoriteApi, removeFavoriteApi, addWishlistApi, removeWishlistApi } from "../services/api";
 
 function MedicineCard({ medicine, onDelete }) {
   const dispatch = useDispatch();
@@ -18,12 +18,14 @@ function MedicineCard({ medicine, onDelete }) {
   const isWishlisted = wishlist.some((item) => String(item.id) === String(medicine.id));
 
   const user = JSON.parse(localStorage.getItem("user") || "null");
-  const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
+  const token = localStorage.getItem("pharma_access_token");
+  const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
+  const canSyncBackend = isLoggedIn && token !== "offline-demo-token" && hasBackendConnection();
   const isAdmin = isLoggedIn && isAuthorizedAdmin(user?.email, user);
   const outOfStock = (medicine.stock ?? 0) <= 0;
 
   async function handleFavoriteToggle() {
-    if (isLoggedIn) {
+    if (canSyncBackend) {
       try {
         const updated = isFavorite
           ? await removeFavoriteApi(medicine.id)
@@ -49,7 +51,7 @@ function MedicineCard({ medicine, onDelete }) {
   }
 
   async function handleWishlistToggle() {
-    if (isLoggedIn) {
+    if (canSyncBackend) {
       try {
         const updated = isWishlisted
           ? await removeWishlistApi(medicine.id)

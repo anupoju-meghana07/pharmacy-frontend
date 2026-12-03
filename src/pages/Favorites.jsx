@@ -4,21 +4,25 @@ import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { removeFavorite, setFavorites } from "../features/favoritesSlice";
 import { addToCart } from "../features/cartSlice";
-import { getFavoritesApi, removeFavoriteApi } from "../services/api";
+import { hasBackendConnection, getFavoritesApi, removeFavoriteApi } from "../services/api";
 
 function Favorites() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const favorites = useSelector((state) => state.favorites || []);
-  const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
+  const token = localStorage.getItem("pharma_access_token");
+  const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
+  const canSyncBackend = isLoggedIn && token !== "offline-demo-token" && hasBackendConnection();
 
   useEffect(() => {
-    if (isLoggedIn) {
+    if (canSyncBackend) {
       getFavoritesApi()
-        .then((res) => dispatch(setFavorites(res || [])))
+        .then((res) => {
+          if (Array.isArray(res)) dispatch(setFavorites(res));
+        })
         .catch(() => {});
     }
-  }, [isLoggedIn, dispatch]);
+  }, [canSyncBackend, dispatch]);
 
   const handleAddToCart = (medicine) => {
     if ((medicine.stock ?? 0) <= 0) {
@@ -43,7 +47,7 @@ function Favorites() {
   };
 
   const handleRemove = async (medicine) => {
-    if (isLoggedIn) {
+    if (canSyncBackend) {
       try {
         const updated = await removeFavoriteApi(medicine.id);
         dispatch(setFavorites(updated));

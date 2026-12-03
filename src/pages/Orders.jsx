@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
 import { addToCart } from "../features/cartSlice";
-import { getMyOrdersApi } from "../services/api";
+import { hasBackendConnection, getMyOrdersApi } from "../services/api";
 
 function Orders() {
   const [orders, setOrders] = useState([]);
@@ -12,12 +12,27 @@ function Orders() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    const readLocalOrders = () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem("orders") || "[]");
+        return Array.isArray(saved) ? saved : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const token = localStorage.getItem("pharma_access_token");
+    if (!hasBackendConnection() || token === "offline-demo-token") {
+      setOrders(readLocalOrders());
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     getMyOrdersApi()
-      .then((res) => setOrders(res || []))
+      .then((res) => setOrders(Array.isArray(res) ? res : readLocalOrders()))
       .catch(() => {
-        toast.error("Could not load your orders.");
-        setOrders([]);
+        setOrders(readLocalOrders());
       })
       .finally(() => setLoading(false));
   }, []);

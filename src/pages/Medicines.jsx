@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { fetchAllMedicines, removeMedicine } from "../services/medicineService";
+import { fetchAllMedicines, removeMedicine, initMedicines } from "../services/medicineService";
 import MedicineCard from "../components/MedicineCard";
 import { Link, useSearchParams } from "react-router-dom";
 import { isAuthorizedAdmin } from "../services/authService";
 
 function Medicines() {
   const [searchParams] = useSearchParams();
-  const [medicines, setMedicines] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [medicines, setMedicines] = useState(() => initMedicines());
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(searchParams.get("category") || "All");
   const [priceRange, setPriceRange] = useState("All");
@@ -18,13 +18,13 @@ function Medicines() {
   const isAdmin = isAuthorizedAdmin(user?.email, user);
 
   async function getMedicinesList() {
-    setLoading(true);
     try {
       const data = await fetchAllMedicines();
-      setMedicines(data || []);
+      if (Array.isArray(data) && data.length > 0) {
+        setMedicines(data);
+      }
     } catch (error) {
       console.error(error);
-      toast.error("Failed to fetch live pharmacy catalog.");
     } finally {
       setLoading(false);
     }
