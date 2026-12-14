@@ -5,6 +5,7 @@
   display: flex;
   flex-direction: column;
   background: #f8fafc;
+  overflow-x: clip;
 }
 
 .main-content {

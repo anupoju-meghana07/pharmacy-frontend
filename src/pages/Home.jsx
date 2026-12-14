@@ -51,42 +51,44 @@ function Home() {
 
   return (
     <div className="home-page">
-      <div className="announcement-bar">
-        ✨ <strong>Limited Offer:</strong> Use code <code>PHARMA20</code> in
-        your cart for 20% OFF your order | Free Express Delivery Over ₹499
-      </div>
-
-      <section className="hero-banner">
-        <span className="hero-tag">🌿 Verified Clinical Formulations &amp; Supplies</span>
-
-        <h1>
-          Your Health, Our Priority — <br />
-          <span>Medicine &amp; Wellness Delivered</span>
-        </h1>
-
-        <p>
-          Explore authentic pharmaceuticals, OTC remedies, essential vitamins,
-          and daily healthcare supplies curated for your family&apos;s well-being.
-        </p>
-
-        <div className="hero-buttons">
-          <Link to="/medicines" className="hero-primary">
-            Explore Medicines 💊
-          </Link>
-
-          <button
-            type="button"
-            className="hero-secondary"
-            onClick={() => navigate("/medicines?category=Vitamins")}
-          >
-            View Immunity Care →
-          </button>
+      <section className="hero-section-full">
+        <div className="announcement-bar">
+          ✨ <strong>Limited Offer:</strong> Use code <code>PHARMA20</code> in
+          your cart for 20% OFF your order | Free Express Delivery Over ₹499
         </div>
 
-        <div className="hero-stats">
-          <div><strong>500+</strong><span>Medicines</span></div>
-          <div><strong>100%</strong><span>Genuine Stock</span></div>
-          <div><strong>4.8 ⭐</strong><span>Patient Rating</span></div>
+        <div className="hero-banner">
+          <span className="hero-tag">🌿 Verified Clinical Formulations &amp; Supplies</span>
+
+          <h1>
+            Your Health, Our Priority — <br />
+            <span>Medicine &amp; Wellness Delivered</span>
+          </h1>
+
+          <p>
+            Explore authentic pharmaceuticals, OTC remedies, essential vitamins,
+            and daily healthcare supplies curated for your family&apos;s well-being.
+          </p>
+
+          <div className="hero-buttons">
+            <Link to="/medicines" className="hero-primary">
+              Explore Medicines 💊
+            </Link>
+
+            <button
+              type="button"
+              className="hero-secondary"
+              onClick={() => navigate("/medicines?category=Vitamins")}
+            >
+              View Immunity Care →
+            </button>
+          </div>
+
+          <div className="hero-stats">
+            <div><strong>500+</strong><span>Medicines</span></div>
+            <div><strong>100%</strong><span>Genuine Stock</span></div>
+            <div><strong>4.8 ⭐</strong><span>Patient Rating</span></div>
+          </div>
         </div>
       </section>
 
