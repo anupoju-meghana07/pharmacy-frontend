@@ -2,29 +2,33 @@
 
 .announcement-bar {
   margin-bottom: 18px;
-  padding: 10px 16px;
-  border-radius: 8px;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
-  color: #064e3b;
+  padding: 11px 18px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #064e3b 0%, #059669 100%);
+  border: 1px solid #047857;
+  color: #ffffff;
   text-align: center;
   font-size: 14px;
+  box-shadow: 0 3px 10px rgba(6, 78, 59, 0.18);
 }
 
 .announcement-bar code {
-  background: #059669;
-  color: white;
-  padding: 2px 8px;
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  padding: 2px 9px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   font-weight: bold;
+  letter-spacing: 0.5px;
 }
 
 .hero-banner {
-  padding: 70px 25px 40px;
+  padding: 70px 25px 44px;
   text-align: center;
   color: white;
   border-radius: 18px;
-  background: linear-gradient(135deg, #022c22, #064e3b 55%, #059669);
+  background: linear-gradient(135deg, #022c22 0%, #064e3b 65%, #065f46 100%);
+  box-shadow: 0 10px 28px rgba(2, 44, 34, 0.22);
 }
 
 .hero-tag {

@@ -60,3 +60,28 @@ body {
 .form-container button:hover {
   background: #047857;
 }
+
+.form-image-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border: 1px dashed #10b981;
+  border-radius: 8px;
+  background: #ecfdf5;
+}
+
+.form-image-preview img {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: white;
+  border: 1px solid #d1fae5;
+}
+
+.form-image-preview span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #065f46;
+}

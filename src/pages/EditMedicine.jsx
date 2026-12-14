@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import api from "../services/api";
 import { toast } from "react-toastify";
+import ImagePreview from "../components/ImagePreview";
 
 function EditMedicine() {
   const { id } = useParams();
@@ -187,6 +188,8 @@ function EditMedicine() {
           onChange={handleChange}
           required
         />
+
+        <ImagePreview url={medicine.image} alt={medicine.name} />
 
         <textarea
           name="description"
