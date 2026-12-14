@@ -16,7 +16,37 @@ export const LIVE_RENDER_API = "https://pharmacy-backend-j1ll.onrender.com";
 const api = axios.create({
   baseURL:
     import.meta.env.VITE_API_URL ||
-    (isLocalhost ? "http://localhost:3000" : isRender ? "/api" : LIVE_RENDER_API)
+    (isLocalhost ? "http://localhost:3000" : isRender ? "/api" : LIVE_RENDER_API),
+  timeout: 65000
 });
+
+// Retry safe GET requests when Render Free Tier is waking up from inactivity sleep.
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error.config;
+    if (!config) {
+      return Promise.reject(error);
+    }
+
+    const method = (config.method || "get").toLowerCase();
+    const status = error.response?.status;
+    const isTransient = !error.response || status === 502 || status === 503 || status === 504;
+
+    if (method === "get" && isTransient && (config.__retryCount || 0) < 2) {
+      config.__retryCount = (config.__retryCount || 0) + 1;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      return api(config);
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+export function wakeUpBackend() {
+  api.get("/medicines").catch(() => {
+    // Silent warm-up request for Render Free Tier cold starts
+  });
+}
 
 export default api;

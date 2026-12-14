@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
+import useAutoRefresh from "../hooks/useAutoRefresh";
 import MedicineCard from "../components/MedicineCard";
 import "../styles/home.css";
 
@@ -31,24 +32,22 @@ function Home() {
   const navigate = useNavigate();
   const [trending, setTrending] = useState([]);
 
-  useEffect(() => {
-    async function getTrending() {
-      try {
-        const response = await api.get("/medicines");
+  const getTrending = useCallback(async () => {
+    try {
+      const response = await api.get("/medicines");
 
-        // Top 4 medicines by rating
-        const top = [...response.data]
-          .sort((a, b) => (b.rating || 0) - (a.rating || 0))
-          .slice(0, 4);
+      // Top 4 medicines by rating
+      const top = [...response.data]
+        .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+        .slice(0, 4);
 
-        setTrending(top);
-      } catch (error) {
-        console.log("Error fetching medicines:", error);
-      }
+      setTrending(top);
+    } catch (error) {
+      console.log("Error fetching medicines:", error);
     }
-
-    getTrending();
   }, []);
+
+  useAutoRefresh(getTrending, 15000);
 
   return (
     <div className="home-page">

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../services/api";
 import { isAdmin } from "../services/auth";
+import useAutoRefresh from "../hooks/useAutoRefresh";
 import MedicineCard from "../components/MedicineCard";
 import "../styles/catalog.css";
 
@@ -24,19 +25,19 @@ function Medicines() {
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sortBy, setSortBy] = useState("default");
 
-  useEffect(() => {
-    async function getMedicines() {
-      try {
-        const response = await api.get("/medicines");
-        setMedicines(response.data);
-      } catch (error) {
-        console.log("Error fetching medicines:", error);
+  const getMedicines = useCallback(async (isInitial = false) => {
+    try {
+      const response = await api.get("/medicines");
+      setMedicines(response.data);
+    } catch (error) {
+      console.log("Error fetching medicines:", error);
+      if (isInitial) {
         toast.error("Unable to load medicines. Is JSON Server running?");
       }
     }
-
-    getMedicines();
   }, []);
+
+  useAutoRefresh(getMedicines, 15000);
 
   async function deleteMedicine(id) {
     const confirmDelete = window.confirm(

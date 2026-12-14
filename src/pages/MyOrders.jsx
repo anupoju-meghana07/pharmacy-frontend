@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../services/api";
 import { getUser } from "../services/auth";
+import useAutoRefresh from "../hooks/useAutoRefresh";
 import { formatDate } from "../utils/dates";
 import {
   formatINR,
@@ -17,35 +18,35 @@ function MyOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    async function getOrders() {
-      try {
-        const response = await api.get("/orders", {
-          params: { userId: user.id }
-        });
+  const getOrders = useCallback(async (isInitial = false) => {
+    try {
+      const response = await api.get("/orders", {
+        params: { userId: user.id }
+      });
 
-        const sorted = [...response.data].sort(
-          (a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")
-        );
+      const sorted = [...response.data].sort(
+        (a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")
+      );
 
-        setOrders(sorted);
-      } catch (error) {
-        if (error.response?.status === 404) {
-          const localOrders = JSON.parse(localStorage.getItem("orders") || "[]")
-            .filter((o) => String(o.userId) === String(user.id))
-            .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
-          setOrders(localOrders);
-        } else {
-          console.log("Error fetching orders:", error);
+      setOrders(sorted);
+    } catch (error) {
+      if (error.response?.status === 404) {
+        const localOrders = JSON.parse(localStorage.getItem("orders") || "[]")
+          .filter((o) => String(o.userId) === String(user.id))
+          .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+        setOrders(localOrders);
+      } else {
+        console.log("Error fetching orders:", error);
+        if (isInitial) {
           toast.error("Unable to load your orders.");
         }
-      } finally {
-        setLoading(false);
       }
+    } finally {
+      setLoading(false);
     }
-
-    getOrders();
   }, [user.id]);
+
+  useAutoRefresh(getOrders, 15000);
 
   async function cancelOrder(id) {
     const confirmCancel = window.confirm(

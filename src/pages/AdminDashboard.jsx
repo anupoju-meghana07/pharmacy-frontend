@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import api from "../services/api";
+import { PRIMARY_ADMIN_EMAIL } from "../services/auth";
+import useAutoRefresh from "../hooks/useAutoRefresh";
 import { formatDate } from "../utils/dates";
 import {
   formatINR,
@@ -15,44 +17,56 @@ function AdminDashboard() {
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastSynced, setLastSynced] = useState(null);
+  const [ordersApiMissing, setOrdersApiMissing] = useState(false);
 
   const [activeTab, setActiveTab] = useState("orders");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [medsResponse, ordersResponse, usersResponse] =
-          await Promise.all([
-            api.get("/medicines"),
-            api.get("/orders").catch((err) => {
-              if (err.response?.status === 404) {
-                return { data: JSON.parse(localStorage.getItem("orders") || "[]") };
-              }
-              throw err;
-            }),
-            api.get("/users")
-          ]);
-
-        setMedicines(medsResponse.data);
-
-        setOrders(
-          [...ordersResponse.data].sort((a, b) =>
-            (b.createdAt || "").localeCompare(a.createdAt || "")
-          )
-        );
-
-        setUsers(usersResponse.data);
-      } catch (error) {
-        console.log("Error loading dashboard:", error);
-        toast.error("Unable to load dashboard data.");
-      } finally {
-        setLoading(false);
-      }
+  const loadData = useCallback(async (isInitial = false) => {
+    if (!isInitial) {
+      setRefreshing(true);
     }
 
-    loadData();
+    try {
+      let missingOrdersEndpoint = false;
+      const [medsResponse, ordersResponse, usersResponse] =
+        await Promise.all([
+          api.get("/medicines"),
+          api.get("/orders").catch((err) => {
+            if (err.response?.status === 404) {
+              missingOrdersEndpoint = true;
+              return { data: JSON.parse(localStorage.getItem("orders") || "[]") };
+            }
+            throw err;
+          }),
+          api.get("/users")
+        ]);
+
+      setOrdersApiMissing(missingOrdersEndpoint);
+      setMedicines(medsResponse.data);
+
+      setOrders(
+        [...ordersResponse.data].sort((a, b) =>
+          (b.createdAt || "").localeCompare(a.createdAt || "")
+        )
+      );
+
+      setUsers(usersResponse.data);
+      setLastSynced(new Date());
+    } catch (error) {
+      console.log("Error loading dashboard:", error);
+      if (isInitial) {
+        toast.error("Unable to load dashboard data.");
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, []);
+
+  useAutoRefresh(loadData, 10000);
 
   // ---------- Statistics ----------
 
@@ -158,12 +172,41 @@ function AdminDashboard() {
         <div>
           <span className="subtag">Admin Panel</span>
           <h1>Pharmacy Dashboard</h1>
+          {lastSynced && (
+            <small className="sync-status">
+              🔄 Auto-syncing every 10s • Last updated{" "}
+              {lastSynced.toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit"
+              })}
+            </small>
+          )}
         </div>
 
-        <Link to="/add-medicine" className="admin-add">
-          + Add New Medicine
-        </Link>
+        <div className="admin-actions-bar">
+          <button
+            type="button"
+            className="admin-refresh-btn"
+            onClick={() => loadData(false)}
+            disabled={refreshing}
+          >
+            {refreshing ? "Syncing..." : "↻ Refresh"}
+          </button>
+
+          <Link to="/add-medicine" className="admin-add">
+            + Add New Medicine
+          </Link>
+        </div>
       </div>
+
+      {ordersApiMissing && (
+        <div className="admin-sync-warning">
+          <strong>Backend Note:</strong> The connected Render backend does not expose{" "}
+          <code>/orders</code> yet, so orders shown here are only from this browser.
+          Deploy the latest <code>pharmacy-backend</code> commit to sync orders across all devices.
+        </div>
+      )}
 
       <div className="stat-grid">
         <div className="stat-card">
@@ -384,10 +427,17 @@ function AdminDashboard() {
                     <td>
                       <span
                         className={
-                          user.role === "admin" ? "role admin" : "role"
+                          user.role === "admin" ||
+                          String(user.email || "").trim().toLowerCase() ===
+                            PRIMARY_ADMIN_EMAIL.toLowerCase()
+                            ? "role admin"
+                            : "role"
                         }
                       >
-                        {user.role || "user"}
+                        {String(user.email || "").trim().toLowerCase() ===
+                        PRIMARY_ADMIN_EMAIL.toLowerCase()
+                          ? "admin"
+                          : user.role || "user"}
                       </span>
                     </td>
                     <td>

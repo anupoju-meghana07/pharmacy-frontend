@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import api from "../services/api";
 import { getUser } from "../services/auth";
+import useAutoRefresh from "../hooks/useAutoRefresh";
 import MedicineCard from "../components/MedicineCard";
 import {
   addFavorite,
@@ -39,32 +40,32 @@ function MedicineDetails() {
     state.cart.items.some((item) => String(item.id) === String(id))
   );
 
-  useEffect(() => {
-    async function getMedicine() {
-      try {
-        const response = await api.get(`/medicines/${id}`);
-        setMedicine(response.data);
+  const getMedicine = useCallback(async (isInitial = false) => {
+    try {
+      const response = await api.get(`/medicines/${id}`);
+      setMedicine(response.data);
 
-        const all = await api.get("/medicines");
-        setRelated(
-          all.data
-            .filter(
-              (item) =>
-                String(item.id) !== String(response.data.id) &&
-                (item.category === response.data.category ||
-                  item.brand === response.data.brand)
-            )
-            .slice(0, 3)
-        );
-      } catch (error) {
-        console.log(error);
+      const all = await api.get("/medicines");
+      setRelated(
+        all.data
+          .filter(
+            (item) =>
+              String(item.id) !== String(response.data.id) &&
+              (item.category === response.data.category ||
+                item.brand === response.data.brand)
+          )
+          .slice(0, 3)
+      );
+    } catch (error) {
+      console.log(error);
+      if (isInitial) {
         toast.error("Medicine not found.");
         navigate("/medicines");
       }
     }
-
-    getMedicine();
   }, [id, navigate]);
+
+  useAutoRefresh(getMedicine, 15000);
 
   if (!medicine) {
     return <h2 className="page-loading">Loading...</h2>;
