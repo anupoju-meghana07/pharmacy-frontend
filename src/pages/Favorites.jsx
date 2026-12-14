@@ -79,7 +79,13 @@ function Favorites() {
           <div key={medicine.id} className="room-card">
             <div className="room-media">
               <Link to={`/medicines/${medicine.id}`}>
-                <img src={medicine.image} alt={medicine.name} />
+                <img
+                  src={medicine.image}
+                  alt={medicine.name}
+                  onError={(e) => {
+                    e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80";
+                  }}
+                />
               </Link>
 
               <button

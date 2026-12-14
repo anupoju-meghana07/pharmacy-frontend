@@ -30,8 +30,15 @@ function MyOrders() {
 
         setOrders(sorted);
       } catch (error) {
-        console.log("Error fetching orders:", error);
-        toast.error("Unable to load your orders.");
+        if (error.response?.status === 404) {
+          const localOrders = JSON.parse(localStorage.getItem("orders") || "[]")
+            .filter((o) => String(o.userId) === String(user.id))
+            .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+          setOrders(localOrders);
+        } else {
+          console.log("Error fetching orders:", error);
+          toast.error("Unable to load your orders.");
+        }
       } finally {
         setLoading(false);
       }
@@ -53,20 +60,28 @@ function MyOrders() {
       await api.patch(`/orders/${id}`, {
         status: "cancelled"
       });
-
-      setOrders((previous) =>
-        previous.map((order) =>
-          order.id === id
-            ? { ...order, status: "cancelled" }
-            : order
-        )
-      );
-
-      toast.success("Order cancelled.");
     } catch (error) {
-      console.log("Error cancelling order:", error);
-      toast.error("Unable to cancel order.");
+      if (error.response?.status === 404) {
+        const localOrders = JSON.parse(localStorage.getItem("orders") || "[]").map((o) =>
+          o.id === id ? { ...o, status: "cancelled" } : o
+        );
+        localStorage.setItem("orders", JSON.stringify(localOrders));
+      } else {
+        console.log("Error cancelling order:", error);
+        toast.error("Unable to cancel order.");
+        return;
+      }
     }
+
+    setOrders((previous) =>
+      previous.map((order) =>
+        order.id === id
+          ? { ...order, status: "cancelled" }
+          : order
+      )
+    );
+
+    toast.success("Order cancelled.");
   }
 
   if (loading) {
@@ -118,7 +133,13 @@ function MyOrders() {
 
             {group.orders.map((order) => (
               <div className="booking-card" key={order.id}>
-                <img src={order.image} alt={order.medicineName} />
+                <img
+                  src={order.image}
+                  alt={order.medicineName}
+                  onError={(e) => {
+                    e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80";
+                  }}
+                />
 
                 <div className="booking-info">
                   <h3>{order.medicineName}</h3>

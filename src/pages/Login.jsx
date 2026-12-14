@@ -44,7 +44,6 @@ function Login() {
 
       const user = response.data[0];
       const isAuthorized =
-        user.role === "admin" &&
         user.email?.trim().toLowerCase() === PRIMARY_ADMIN_EMAIL.toLowerCase();
 
       // Never store the password in localStorage

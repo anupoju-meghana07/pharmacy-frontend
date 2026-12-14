@@ -181,7 +181,8 @@ function Checkout() {
 
       for (const item of items) {
         const qty = Number(item.quantity || 1);
-        await api.post("/orders", {
+        const orderRecord = {
+          id: `${orderId}-${item.id}`,
           orderId,
           medicineId: item.id,
           medicineName: item.name,
@@ -212,7 +213,19 @@ function Checkout() {
             paymentMethod === "cod" ? "Pay on delivery" : "Paid",
           status: "confirmed",
           createdAt: new Date().toISOString()
-        });
+        };
+
+        try {
+          await api.post("/orders", orderRecord);
+        } catch (orderErr) {
+          if (orderErr.response?.status === 404) {
+            const localOrders = JSON.parse(localStorage.getItem("orders") || "[]");
+            localOrders.unshift(orderRecord);
+            localStorage.setItem("orders", JSON.stringify(localOrders));
+          } else {
+            throw orderErr;
+          }
+        }
 
         const nextStock = Math.max(0, liveStockMap[item.id] - qty);
         await api.patch(`/medicines/${item.id}`, {
@@ -498,7 +511,13 @@ function Checkout() {
 
             {items.map((item) => (
               <div key={item.id} className="checkout-item">
-                <img src={item.image} alt={item.name} />
+                <img
+                  src={item.image}
+                  alt={item.name}
+                  onError={(e) => {
+                    e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80";
+                  }}
+                />
 
                 <div>
                   <h4>{item.name}</h4>

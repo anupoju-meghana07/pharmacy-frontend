@@ -30,7 +30,18 @@ function OrderSuccess() {
           setGroup(groupOrders(response.data)[0]);
         }
       } catch (error) {
-        console.log("Error fetching order receipt:", error);
+        if (error.response?.status === 404) {
+          const localOrders = JSON.parse(localStorage.getItem("orders") || "[]").filter(
+            (o) =>
+              o.orderId === orderId &&
+              (isAdmin() || String(o.userId) === String(user.id))
+          );
+          if (localOrders.length > 0) {
+            setGroup(groupOrders(localOrders)[0]);
+          }
+        } else {
+          console.log("Error fetching order receipt:", error);
+        }
       } finally {
         setLoading(false);
       }
@@ -98,7 +109,13 @@ function OrderSuccess() {
 
           {group.orders.map((order) => (
             <div key={order.id} className="receipt-row">
-              <img src={order.image} alt={order.medicineName} />
+              <img
+                src={order.image}
+                alt={order.medicineName}
+                onError={(e) => {
+                  e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80";
+                }}
+              />
 
               <div>
                 <h4>{order.medicineName}</h4>

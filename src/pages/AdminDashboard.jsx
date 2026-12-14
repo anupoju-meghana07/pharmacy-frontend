@@ -25,7 +25,12 @@ function AdminDashboard() {
         const [medsResponse, ordersResponse, usersResponse] =
           await Promise.all([
             api.get("/medicines"),
-            api.get("/orders"),
+            api.get("/orders").catch((err) => {
+              if (err.response?.status === 404) {
+                return { data: JSON.parse(localStorage.getItem("orders") || "[]") };
+              }
+              throw err;
+            }),
             api.get("/users")
           ]);
 
@@ -72,18 +77,26 @@ function AdminDashboard() {
 
     try {
       await api.patch(`/orders/${id}`, { status: "cancelled" });
-
-      setOrders((previous) =>
-        previous.map((order) =>
-          order.id === id ? { ...order, status: "cancelled" } : order
-        )
-      );
-
-      toast.success("Order cancelled.");
     } catch (error) {
-      console.log(error);
-      toast.error("Unable to cancel order.");
+      if (error.response?.status === 404) {
+        const localOrders = JSON.parse(localStorage.getItem("orders") || "[]").map((o) =>
+          o.id === id ? { ...o, status: "cancelled" } : o
+        );
+        localStorage.setItem("orders", JSON.stringify(localOrders));
+      } else {
+        console.log(error);
+        toast.error("Unable to cancel order.");
+        return;
+      }
     }
+
+    setOrders((previous) =>
+      previous.map((order) =>
+        order.id === id ? { ...order, status: "cancelled" } : order
+      )
+    );
+
+    toast.success("Order cancelled.");
   }
 
   async function toggleAvailability(medicine) {

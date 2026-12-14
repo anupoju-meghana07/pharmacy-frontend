@@ -1,16 +1,22 @@
 import axios from "axios";
 
+const isLocalhost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1");
+
 const isRender =
   typeof window !== "undefined" &&
   window.location.hostname.endsWith(".onrender.com");
 
-// Uses the live API when VITE_API_URL is set (Netlify/Vercel),
-// /api when served from the unified Render Node server,
-// otherwise uses JSON Server running locally on port 3000.
+export const LIVE_RENDER_API = "https://pharmacy-backend-j1ll.onrender.com";
+
+// Uses VITE_API_URL when explicitly set, localhost:3000 in local dev,
+// /api on a unified Render app, or the live Render JSON Server backend on Netlify/Vercel.
 const api = axios.create({
   baseURL:
     import.meta.env.VITE_API_URL ||
-    (isRender ? "/api" : "http://localhost:3000")
+    (isLocalhost ? "http://localhost:3000" : isRender ? "/api" : LIVE_RENDER_API)
 });
 
 export default api;
