@@ -1,0 +1,259 @@
+/* Home Page (Medical Emerald Green Theme) */
+
+.announcement-bar {
+  margin-bottom: 18px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #064e3b;
+  text-align: center;
+  font-size: 14px;
+}
+
+.announcement-bar code {
+  background: #059669;
+  color: white;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+.hero-banner {
+  padding: 70px 25px 40px;
+  text-align: center;
+  color: white;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #022c22, #064e3b 55%, #059669);
+}
+
+.hero-tag {
+  display: inline-block;
+  padding: 6px 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 14px;
+}
+
+.hero-banner h1 {
+  margin: 20px 0 14px;
+  font-size: 44px;
+  line-height: 1.2;
+}
+
+.hero-banner h1 span {
+  color: #6ee7b7;
+}
+
+.hero-banner p {
+  max-width: 620px;
+  margin: 0 auto 25px;
+  color: #d1fae5;
+  font-size: 17px;
+}
+
+.hero-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.hero-primary,
+.hero-secondary {
+  padding: 14px 28px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hero-primary {
+  background: white;
+  color: #064e3b;
+  border: none;
+}
+
+.hero-secondary {
+  background: transparent;
+  color: white;
+  border: 2px solid white;
+}
+
+.hero-stats {
+  display: flex;
+  justify-content: center;
+  gap: 50px;
+  flex-wrap: wrap;
+  margin-top: 40px;
+}
+
+.hero-stats div {
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-stats strong {
+  font-size: 26px;
+}
+
+.hero-stats span {
+  color: #a7f3d0;
+  font-size: 14px;
+}
+
+.home-section {
+  margin-top: 45px;
+}
+
+.section-head {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.section-head.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  text-align: left;
+}
+
+.view-all {
+  color: #059669;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.category-card {
+  position: relative;
+  height: 220px;
+  overflow: hidden;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.category-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s;
+}
+
+.category-card:hover img {
+  transform: scale(1.08);
+}
+
+.category-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px;
+  color: white;
+  background: linear-gradient(transparent 30%, rgba(2, 44, 34, 0.85));
+}
+
+.category-overlay h3,
+.category-overlay p {
+  margin: 0;
+}
+
+.category-overlay span {
+  margin-top: 6px;
+  font-weight: bold;
+  color: #6ee7b7;
+}
+
+.promo-banner {
+  margin-top: 45px;
+  padding: 45px 20px;
+  text-align: center;
+  color: white;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #064e3b, #059669);
+}
+
+.promo-tag {
+  padding: 4px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.coupon-box {
+  display: inline-block;
+  margin: 10px 0 20px;
+  padding: 10px 30px;
+  border: 2px dashed white;
+  border-radius: 8px;
+  font-size: 24px;
+  font-weight: bold;
+  letter-spacing: 3px;
+}
+
+.promo-btn {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 12px 28px;
+  border-radius: 8px;
+  background: white;
+  color: #064e3b;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.perks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+}
+
+.perk-box {
+  padding: 25px;
+  text-align: center;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.07);
+}
+
+.perk-box > div {
+  font-size: 34px;
+}
+
+.testimonials {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.testimonial {
+  padding: 22px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.07);
+}
+
+.testimonial h4 {
+  margin-bottom: 0;
+  color: #475569;
+}
+
+@media (max-width: 600px) {
+  .hero-banner h1 {
+    font-size: 30px;
+  }
+}

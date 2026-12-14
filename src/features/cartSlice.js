@@ -1,102 +1,87 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-const loadCart = () => {
+// Load the saved cart when the app starts
+function loadCart() {
   try {
-    const savedCart = localStorage.getItem("cart");
-    return savedCart ? JSON.parse(savedCart) : [];
+    const saved = JSON.parse(localStorage.getItem("cart"));
+
+    if (saved && Array.isArray(saved.items)) {
+      return { items: saved.items, coupon: saved.coupon || "" };
+    }
   } catch {
-    return [];
+    // ignore broken data
   }
-};
+
+  return { items: [], coupon: "" };
+}
 
 const cartSlice = createSlice({
   name: "cart",
   initialState: loadCart(),
   reducers: {
-    setCart: (state, action) => {
-      const next = Array.isArray(action.payload) ? action.payload : [];
-      try {
-        localStorage.setItem("cart", JSON.stringify(next));
-      } catch (e) {
-        console.error(e);
-      }
-      return next;
-    },
-
     addToCart: (state, action) => {
-      const { id, medicineId, quantity = 1 } = action.payload;
-      const targetId = String(medicineId || id);
-      const existingItem = state.find(
-        (item) => String(item.medicineId || item.id) === targetId
+      const medicine = action.payload;
+      const qtyToAdd = Number(medicine.quantity || 1);
+
+      const existing = state.items.find(
+        (item) => String(item.id) === String(medicine.id)
       );
 
-      if (existingItem) {
-        existingItem.quantity = (existingItem.quantity || 1) + quantity;
-      } else {
-        state.push({
-          ...action.payload,
-          medicineId: targetId,
-          quantity: quantity > 0 ? quantity : 1
-        });
+      if (existing) {
+        existing.quantity = Math.min(existing.stock || 99, existing.quantity + qtyToAdd);
+        return;
       }
-      try {
-        localStorage.setItem("cart", JSON.stringify(state));
-      } catch (e) {
-        console.error(e);
-      }
-    },
 
-    removeFromCart: (state, action) => {
-      const targetId = String(action.payload);
-      const updated = state.filter(
-        (item) => String(item.medicineId || item.id) !== targetId && String(item.id) !== targetId
-      );
-      try {
-        localStorage.setItem("cart", JSON.stringify(updated));
-      } catch (e) {
-        console.error(e);
-      }
-      return updated;
+      state.items.push({
+        id: medicine.id,
+        name: medicine.name,
+        brand: medicine.brand,
+        category: medicine.category,
+        dosageForm: medicine.dosageForm,
+        strength: medicine.strength,
+        image: medicine.image,
+        price: Number(medicine.price || 0),
+        stock: Number(medicine.stock ?? 50),
+        quantity: qtyToAdd > 0 ? qtyToAdd : 1
+      });
     },
 
     updateQuantity: (state, action) => {
       const { id, quantity } = action.payload;
-      const targetId = String(id);
-      const existingItem = state.find(
-        (item) => String(item.medicineId || item.id) === targetId || String(item.id) === targetId
-      );
+      const item = state.items.find((med) => String(med.id) === String(id));
 
-      if (existingItem) {
+      if (item) {
         if (quantity <= 0) {
-          const updated = state.filter(
-            (item) => String(item.medicineId || item.id) !== targetId && String(item.id) !== targetId
-          );
-          try {
-            localStorage.setItem("cart", JSON.stringify(updated));
-          } catch (e) {
-            console.error(e);
-          }
-          return updated;
-        }
-        existingItem.quantity = quantity;
-        try {
-          localStorage.setItem("cart", JSON.stringify(state));
-        } catch (e) {
-          console.error(e);
+          state.items = state.items.filter((med) => String(med.id) !== String(id));
+        } else {
+          item.quantity = Math.min(item.stock || 99, quantity);
         }
       }
     },
 
-    clearCart: () => {
-      try {
-        localStorage.removeItem("cart");
-      } catch (e) {
-        console.error(e);
-      }
-      return [];
+    removeFromCart: (state, action) => {
+      state.items = state.items.filter(
+        (item) => String(item.id) !== String(action.payload)
+      );
+    },
+
+    applyCoupon: (state, action) => {
+      state.coupon = action.payload;
+    },
+
+    clearCart: (state) => {
+      state.items = [];
+      state.coupon = "";
     }
   }
 });
 
-export const { setCart, addToCart, removeFromCart, updateQuantity, clearCart } = cartSlice.actions;
+export const {
+  addToCart,
+  updateQuantity,
+  removeFromCart,
+  applyCoupon,
+  clearCart
+} = cartSlice.actions;
+
 export default cartSlice.reducer;

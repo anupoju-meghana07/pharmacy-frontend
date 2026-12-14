@@ -1,120 +1,107 @@
-import { Link, useLocation } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { isAuthorizedAdmin } from "../services/authService";
+import { toast } from "react-toastify";
+import { getUser, isAdmin, removeUser } from "../services/auth";
+import "../styles/layout.css";
 
 function Navbar() {
+  const navigate = useNavigate();
   const location = useLocation();
 
-  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user") || "null"));
-  const [isAdmin, setIsAdmin] = useState(() => {
-    const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-    const token = localStorage.getItem("pharma_access_token");
-    const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
-    return isLoggedIn && isAuthorizedAdmin(storedUser?.email, storedUser);
-  });
+  const user = getUser();
+  const admin = isAdmin();
 
-  const favorites = useSelector((state) => state.favorites || []);
-  const wishlist = useSelector((state) => state.wishlist || []);
-  const cart = useSelector((state) => state.cart || []);
+  const favoritesCount = useSelector(
+    (state) => state.favorites.items.length
+  );
 
-  const totalCartItems = cart.reduce((sum, item) => sum + (item.quantity || 1), 0);
+  const cartCount = useSelector((state) =>
+    state.cart.items.reduce((sum, item) => sum + Number(item.quantity || 1), 0)
+  );
 
-  useEffect(() => {
-    function updateAuth() {
-      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-      const token = localStorage.getItem("pharma_access_token");
-      const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
-      const authorized = isLoggedIn && isAuthorizedAdmin(storedUser?.email, storedUser);
+  function isActive(path) {
+    return location.pathname === path ? "active" : "";
+  }
 
-      setUser(storedUser);
-      setIsAdmin(authorized);
-    }
-
-    window.addEventListener("authChange", updateAuth);
-    window.addEventListener("storage", updateAuth);
-    return () => {
-      window.removeEventListener("authChange", updateAuth);
-      window.removeEventListener("storage", updateAuth);
-    };
-  }, []);
-
-  const isActive = (path) => location.pathname === path;
-  const displayName = user?.name ? user.name.replace(/\(Admin\)/i, "").trim() : "Guest";
+  function handleLogout() {
+    removeUser();
+    toast.info("You have been logged out.");
+    navigate("/login");
+  }
 
   return (
-    <header className="main-navbar-header">
-      <div className="nav-inner-container">
-        <Link to="/" className="nav-brand-logo">
+    <header className="main-navbar">
+      <div className="nav-inner">
+        <Link to="/" className="nav-brand">
           <span className="brand-icon">💊</span>
-          <div className="brand-text">
-            <span className="brand-main">PHARMACARE</span>
-            <span className="brand-sub">HEALTH & PHARMACY</span>
-          </div>
+          <span className="brand-text">
+            <strong>PHARMACARE</strong>
+            <small>HEALTH &amp; PHARMACY</small>
+          </span>
         </Link>
 
-        <nav className="nav-links-menu">
-          <Link to="/" className={`nav-link-item ${isActive("/") ? "active" : ""}`}>
+        <div className="nav-links">
+          <Link to="/" className={isActive("/")}>
             Home
           </Link>
 
-          <Link to="/medicines" className={`nav-link-item ${isActive("/medicines") ? "active" : ""}`}>
+          <Link to="/medicines" className={isActive("/medicines")}>
             Medicines
           </Link>
 
-          <Link to="/favorites" className={`nav-link-item ${isActive("/favorites") ? "active" : ""}`}>
-            ⭐ Favorites
-            {favorites.length > 0 && <span className="nav-counter-badge">{favorites.length}</span>}
+          <Link to="/favorites" className={isActive("/favorites")}>
+            Favorites
+            {favoritesCount > 0 && (
+              <span className="nav-badge">{favoritesCount}</span>
+            )}
           </Link>
 
-          <Link to="/wishlist" className={`nav-link-item ${isActive("/wishlist") ? "active" : ""}`}>
-            ❤️ Wishlist
-            {wishlist.length > 0 && <span className="nav-counter-badge">{wishlist.length}</span>}
-          </Link>
-
-          <Link to="/orders" className={`nav-link-item ${isActive("/orders") ? "active" : ""}`}>
-            📦 Orders
-          </Link>
-
-          {/* Exclusive Admin Panel Link: ONLY rendered for Meghana's authenticated admin session */}
-          {isAdmin && (
-            <Link
-              to="/admin"
-              className={`nav-link-item nav-admin-link ${location.pathname.startsWith("/admin") ? "active" : ""}`}
-            >
-              ⚙️ Admin Panel
+          {user && (
+            <Link to="/orders" className={isActive("/orders")}>
+              My Orders
             </Link>
           )}
-        </nav>
 
-        <div className="nav-right-actions">
-          <Link to="/cart" className={`nav-cart-pill ${isActive("/cart") ? "active" : ""}`}>
-            <span className="cart-icon">🛒</span>
-            <span className="cart-text">Cart</span>
-            <span className="cart-count-bubble">{totalCartItems}</span>
+          {admin && (
+            <Link to="/admin" className={`admin-link ${isActive("/admin")}`}>
+              📊 Dashboard
+            </Link>
+          )}
+
+          {admin && (
+            <Link to="/add-medicine" className={`admin-link ${isActive("/add-medicine")}`}>
+              ➕ Add Medicine
+            </Link>
+          )}
+        </div>
+
+        <div className="nav-right">
+          <Link to="/cart" className={`cart-pill ${isActive("/cart")}`}>
+            🛒 Cart
+            <span className="cart-count">{cartCount}</span>
           </Link>
 
-          <div className="nav-auth-actions">
-            {!user ? (
-              <div className="nav-auth-buttons">
-                <Link to="/login" className="nav-btn-login">
-                  Login
-                </Link>
-                <Link to="/register" className="nav-btn-register">
-                  Register
-                </Link>
-              </div>
-            ) : (
-              <div className="nav-user-logged">
-                <span className={`user-email-badge ${isAdmin ? "admin-profile" : ""}`} title={user.email}>
-                  {isAdmin ? `👑 Admin (${displayName})` : `👤 ${displayName}`}
-                </span>
-                <Link to="/logout" className="nav-btn-logout">
-                  Logout
-                </Link>
-              </div>
-            )}
-          </div>
+          {user ? (
+            <>
+              <span className={admin ? "user-badge admin" : "user-badge"}>
+                {admin ? `👑 Admin (${user.name.replace(/\(Admin\)/i, "").trim()})` : `👤 ${user.name}`}
+              </span>
+
+              <button className="logout-btn" onClick={handleLogout}>
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="nav-login">
+                Log In
+              </Link>
+
+              <Link to="/register" className="nav-register">
+                Register
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

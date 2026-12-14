@@ -1,180 +1,248 @@
 import { useEffect, useState } from "react";
-import { toast } from "react-toastify";
-import { fetchAllMedicines, removeMedicine, initMedicines } from "../services/medicineService";
-import { hasBackendConnection } from "../services/api";
-import MedicineCard from "../components/MedicineCard";
 import { Link, useSearchParams } from "react-router-dom";
-import { isAuthorizedAdmin } from "../services/authService";
+import { toast } from "react-toastify";
+import api from "../services/api";
+import { isAdmin } from "../services/auth";
+import MedicineCard from "../components/MedicineCard";
+import "../styles/catalog.css";
 
 function Medicines() {
+  // Footer / Home links open this page like /medicines?category=Vitamins
+  // (AppRoutes gives this page a new key when the URL changes)
   const [searchParams] = useSearchParams();
-  const [medicines, setMedicines] = useState(() =>
-    hasBackendConnection() ? [] : initMedicines()
-  );
-  const [loading, setLoading] = useState(() => hasBackendConnection());
+
+  const [medicines, setMedicines] = useState([]);
+
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState(searchParams.get("category") || "All");
-  const [priceRange, setPriceRange] = useState("All");
-  const [sort, setSort] = useState("");
-
-  const user = JSON.parse(localStorage.getItem("user") || "null");
-  const isAdmin = isAuthorizedAdmin(user?.email, user);
-
-  async function getMedicinesList() {
-    if (hasBackendConnection()) setLoading(true);
-    try {
-      const data = await fetchAllMedicines();
-      setMedicines(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to fetch medicines from db.json. Run 'npm run server'.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [brand, setBrand] = useState(
+    searchParams.get("brand") || "All"
+  );
+  const [category, setCategory] = useState(
+    searchParams.get("category") || "All"
+  );
+  const [budget, setBudget] = useState("All");
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const [sortBy, setSortBy] = useState("default");
 
   useEffect(() => {
-    getMedicinesList();
+    async function getMedicines() {
+      try {
+        const response = await api.get("/medicines");
+        setMedicines(response.data);
+      } catch (error) {
+        console.log("Error fetching medicines:", error);
+        toast.error("Unable to load medicines. Is JSON Server running?");
+      }
+    }
+
+    getMedicines();
   }, []);
 
   async function deleteMedicine(id) {
-    if (window.confirm("Are you sure you want to remove this medicine from the catalog?")) {
-      try {
-        await removeMedicine(id);
-        setMedicines((prev) => prev.filter((medicine) => String(medicine.id) !== String(id)));
-        toast.success("Medicine removed/deactivated successfully! 🗑️");
-      } catch (error) {
-        console.error(error);
-        toast.error(error.response?.data?.detail || "Failed to delete medicine.");
-      }
+    const confirmDelete = window.confirm(
+      "Are you sure you want to delete this medicine?"
+    );
+
+    if (!confirmDelete) {
+      return;
+    }
+
+    try {
+      await api.delete(`/medicines/${id}`);
+
+      setMedicines((previous) =>
+        previous.filter((med) => String(med.id) !== String(id))
+      );
+
+      toast.success("Medicine deleted successfully!");
+    } catch (error) {
+      console.log("Error deleting medicine:", error);
+      toast.error("Unable to delete medicine.");
     }
   }
 
-  const filteredMedicines = medicines.filter((medicine) => {
-    const searchMatch = medicine.name
-      ? medicine.name.toLowerCase().includes(search.toLowerCase()) ||
-        (medicine.brand && medicine.brand.toLowerCase().includes(search.toLowerCase())) ||
-        (medicine.generic_name && medicine.generic_name.toLowerCase().includes(search.toLowerCase()))
-      : false;
+  // Dropdown options and category pills are created from the real data
+  const brands = [...new Set(medicines.map((med) => med.brand).filter(Boolean))];
+  const categories = [
+    "All",
+    ...new Set(medicines.map((med) => med.category).filter(Boolean))
+  ];
 
-    const categoryMatch =
-      category === "All" ||
-      (medicine.category && medicine.category.toLowerCase() === category.toLowerCase()) ||
-      (category === "Cough and Cold" &&
-        medicine.category &&
-        (medicine.category.toLowerCase().includes("cough") ||
-          medicine.category.toLowerCase().includes("cold")));
+  // Step 1: Search + Filters
+  const filteredMedicines = medicines.filter((med) => {
+    const text = `${med.name} ${med.brand} ${med.category} ${med.dosageForm || ""}`.toLowerCase();
 
-    const isAffordable = medicine.price < 50;
-    const isStandard = medicine.price >= 50 && medicine.price <= 100;
-    const isPremium = medicine.price > 100;
+    const matchesSearch = text.includes(search.trim().toLowerCase());
 
-    const priceRangeMatch =
-      priceRange === "All" ||
-      (priceRange === "Affordable" && isAffordable) ||
-      (priceRange === "Standard" && isStandard) ||
-      (priceRange === "Premium" && isPremium);
+    const matchesBrand =
+      brand === "All" || med.brand === brand;
 
-    return searchMatch && categoryMatch && priceRangeMatch;
+    const matchesCategory =
+      category === "All" || med.category === category;
+
+    const matchesBudget =
+      budget === "All" ||
+      (budget === "Low" && med.price < 50) ||
+      (budget === "Medium" && med.price >= 50 && med.price <= 100) ||
+      (budget === "High" && med.price > 100);
+
+    const isAvailable = med.available !== false && Number(med.stock ?? 0) > 0;
+    const matchesAvailability = !availableOnly || isAvailable;
+
+    return (
+      matchesSearch &&
+      matchesBrand &&
+      matchesCategory &&
+      matchesBudget &&
+      matchesAvailability
+    );
   });
 
-  const finalMedicines = [...filteredMedicines];
-  if (sort === "high") {
-    finalMedicines.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-  } else if (sort === "low") {
-    finalMedicines.sort((a, b) => (a.rating || 0) - (b.rating || 0));
+  // Step 2: Sorting
+  if (sortBy === "priceLow") {
+    filteredMedicines.sort((a, b) => a.price - b.price);
+  } else if (sortBy === "priceHigh") {
+    filteredMedicines.sort((a, b) => b.price - a.price);
+  } else if (sortBy === "rating") {
+    filteredMedicines.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  }
+
+  const hasFilters =
+    search ||
+    brand !== "All" ||
+    category !== "All" ||
+    budget !== "All" ||
+    availableOnly ||
+    sortBy !== "default";
+
+  function clearFilters() {
+    setSearch("");
+    setBrand("All");
+    setCategory("All");
+    setBudget("All");
+    setAvailableOnly(false);
+    setSortBy("default");
   }
 
   return (
-    <>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          marginBottom: "15px"
-        }}
-      >
-        <h1>Available Medicines</h1>
-        {isAdmin && (
-          <Link to="/admin/medicines" className="add-btn" style={{ marginBottom: 0 }}>
-            ⚙️ Manage in Admin Panel
+    <div className="catalog-page">
+      <div className="catalog-hero">
+        <div>
+          <span className="subtag">Verified Formulations</span>
+          <h1>Find Your Medicines &amp; Care</h1>
+          <p>Compare authentic brands, vitamins and daily wellness products.</p>
+        </div>
+
+        {isAdmin() && (
+          <Link to="/add-medicine" className="admin-cta">
+            + Add New Medicine
           </Link>
         )}
       </div>
 
-      <div className="filters">
-        <input
-          type="text"
-          placeholder="Search Medicine, Brand or Generic..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="All">All Categories</option>
-          <option value="Pain Relief">Pain Relief</option>
-          <option value="Cough and Cold">Cough & Cold</option>
-          <option value="Vitamins">Vitamins</option>
-          <option value="Personal Care">Personal Care</option>
-          <option value="Allergy">Allergy</option>
-          <option value="Digestive Health">Digestive Health</option>
-          <option value="Hydration">Hydration</option>
-        </select>
-        <select value={priceRange} onChange={(e) => setPriceRange(e.target.value)}>
-          <option value="All">All Price Ranges</option>
-          <option value="Affordable">Affordable (&lt; ₹50)</option>
-          <option value="Standard">Standard (₹50 - ₹100)</option>
-          <option value="Premium">Premium (&gt; ₹100)</option>
-        </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="">Sort Rating</option>
-          <option value="high">Rating: High To Low</option>
-          <option value="low">Rating: Low To High</option>
-        </select>
+      <div className="pills-bar">
+        {categories.map((item) => (
+          <button
+            key={item}
+            type="button"
+            className={category === item ? "pill active" : "pill"}
+            onClick={() => setCategory(item)}
+          >
+            {item}
+          </button>
+        ))}
       </div>
 
-      {loading ? (
-        <div style={{ textAlign: "center", padding: "60px", color: "#64748b" }}>
-          Loading verified formulations from pharmacy inventory...
+      <div className="filters-bar">
+        <div className="search-wrapper">
+          <span>🔍</span>
+          <input
+            type="text"
+            placeholder="Search by medicine, brand or category..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button type="button" onClick={() => setSearch("")}>
+              ✕
+            </button>
+          )}
         </div>
-      ) : finalMedicines.length === 0 ? (
-        <div
-          style={{
-            textAlign: "center",
-            padding: "40px",
-            background: "white",
-            borderRadius: "15px",
-            marginTop: "20px",
-            boxShadow: "0 8px 20px rgba(0, 0, 0, 0.05)"
-          }}
+
+        <select
+          value={brand}
+          onChange={(e) => setBrand(e.target.value)}
         >
-          <h3>No medicines found matching your criteria.</h3>
-          <button
-            className="view-btn"
-            style={{ marginTop: "15px" }}
-            onClick={() => {
-              setSearch("");
-              setCategory("All");
-              setPriceRange("All");
-              setSort("");
-            }}
-          >
-            Reset Filters
+          <option value="All">All Brands</option>
+          {brands.map((item) => (
+            <option key={item} value={item}>{item}</option>
+          ))}
+        </select>
+
+        <select
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+        >
+          <option value="All">Any Price</option>
+          <option value="Low">Affordable (&lt; ₹50)</option>
+          <option value="Medium">Standard (₹50 - ₹100)</option>
+          <option value="High">Premium (&gt; ₹100)</option>
+        </select>
+
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+        >
+          <option value="default">Featured</option>
+          <option value="priceLow">Price: Low to High</option>
+          <option value="priceHigh">Price: High to Low</option>
+          <option value="rating">Top Rated ⭐</option>
+        </select>
+
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={availableOnly}
+            onChange={(e) => setAvailableOnly(e.target.checked)}
+          />
+          In stock only
+        </label>
+      </div>
+
+      <div className="results-bar">
+        <span>
+          Showing <strong>{filteredMedicines.length}</strong> of {medicines.length} medicines
+          {category !== "All" && ` in ${category}`}
+        </span>
+
+        {hasFilters && (
+          <button type="button" onClick={clearFilters}>
+            Reset All Filters ✕
+          </button>
+        )}
+      </div>
+
+      {filteredMedicines.length === 0 ? (
+        <div className="empty-box">
+          <div className="empty-icon">🔍</div>
+          <h3>No medicines found</h3>
+          <p>We could not find any medicine matching your filters.</p>
+          <button type="button" onClick={clearFilters}>
+            Clear Filters &amp; Show All
           </button>
         </div>
       ) : (
-        <div className="products">
-          {finalMedicines.map((medicine) => (
+        <div className="rooms-grid">
+          {filteredMedicines.map((medicine) => (
             <MedicineCard
               key={medicine.id}
               medicine={medicine}
-              onDelete={isAdmin ? deleteMedicine : null}
+              onDelete={deleteMedicine}
             />
           ))}
         </div>
       )}
-    </>
+    </div>
   );
 }
 

@@ -1,205 +1,206 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { fetchAllMedicines, initMedicines } from "../services/medicineService";
-import { hasBackendConnection } from "../services/api";
-import MedicineCard from "../components/MedicineCard.jsx";
+import api from "../services/api";
+import MedicineCard from "../components/MedicineCard";
+import "../styles/home.css";
+
+const categories = [
+  {
+    name: "Pain Relief",
+    tagline: "Paracetamol, Analgesics & Rapid Relief",
+    image: "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80"
+  },
+  {
+    name: "Vitamins",
+    tagline: "Vitamin C, Zinc & Daily Immunity",
+    image: "https://images.unsplash.com/photo-1577401239170-897942555fb3?auto=format&fit=crop&w=600&q=80"
+  },
+  {
+    name: "Cough and Cold",
+    tagline: "Syrups, Inhalants & Antihistamines",
+    image: "https://images.unsplash.com/photo-1603398938378-e54eab446dde?auto=format&fit=crop&w=600&q=80"
+  },
+  {
+    name: "Digestive Health",
+    tagline: "Antacids, ORS Hydration & Stomach Care",
+    image: "https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?auto=format&fit=crop&w=600&q=80"
+  }
+];
 
 function Home() {
   const navigate = useNavigate();
-  const [featuredMedicines, setFeaturedMedicines] = useState(() =>
-    hasBackendConnection() ? [] : initMedicines().slice(0, 4)
-  );
+  const [trending, setTrending] = useState([]);
 
   useEffect(() => {
-    async function loadMedicines() {
+    async function getTrending() {
       try {
-        const data = await fetchAllMedicines();
-        if (Array.isArray(data)) {
-          setFeaturedMedicines(data.slice(0, 4));
-        }
+        const response = await api.get("/medicines");
+
+        // Top 4 medicines by rating
+        const top = [...response.data]
+          .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+          .slice(0, 4);
+
+        setTrending(top);
       } catch (error) {
-        console.error("Could not load featured medicines from db.json:", error);
+        console.log("Error fetching medicines:", error);
       }
     }
-    loadMedicines();
+
+    getTrending();
   }, []);
 
-  const categories = [
-    {
-      name: "Pain & Fever Relief",
-      tagline: "Paracetamol, Analgesics & Rapid Relief",
-      image: "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=600",
-      query: "Pain Relief"
-    },
-    {
-      name: "Vitamins & Supplements",
-      tagline: "Vitamin C, Zinc & Daily Multi-Nutrients",
-      image: "https://images.unsplash.com/photo-1577401239170-897942555fb3?w=600",
-      query: "Vitamins"
-    },
-    {
-      name: "Cough, Cold & Allergy",
-      tagline: "Syrups, Inhalants & Antihistamines",
-      image: "https://images.unsplash.com/photo-1603398938378-e54eab446dde?w=600",
-      query: "Cough and Cold"
-    },
-    {
-      name: "Digestive & Personal Care",
-      tagline: "Antacids, ORS Hydration & Skin Wellness",
-      image: "https://images.unsplash.com/photo-1607619056574-7b8d3ee536b2?w=600",
-      query: "Digestive Health"
-    }
-  ];
-
   return (
-    <div className="home-page-container">
-      {/* Announcement Bar */}
-      <div className="home-top-announcement">
-        <span>
-          ✨ <strong>Special Healthcare Offer:</strong> Use code <code>PHARMA20</code> for 20% OFF | Free Express Delivery Over ₹499 | 24/7 Verified Pharmacist Care
-        </span>
+    <div className="home-page">
+      <div className="announcement-bar">
+        ✨ <strong>Limited Offer:</strong> Use code <code>PHARMA20</code> in
+        your cart for 20% OFF your order | Free Express Delivery Over ₹499
       </div>
 
-      {/* Hero Banner Section */}
-      <section className="hero-banner-section">
-        <div className="hero-overlay-backdrop"></div>
-        <div className="hero-content">
-          <span className="hero-pill-tag">🌿 Verified Clinical Formulations & Supplies</span>
-          <h1 className="hero-headline">
-            Your Health, Our Priority — <br />
-            <span>Medicine & Wellness Delivered</span>
-          </h1>
-          <p className="hero-subtext">
-            Explore authentic pharmaceuticals, OTC remedies, essential vitamins, and clinical inventory supplies curated for your family's daily well-being.
-          </p>
+      <section className="hero-banner">
+        <span className="hero-tag">🌿 Verified Clinical Formulations &amp; Supplies</span>
 
-          <div className="hero-cta-group">
-            <Link to="/medicines" className="hero-primary-cta">
-              Explore Medicines 💊
-            </Link>
-            <button
-              onClick={() => navigate("/medicines")}
-              className="hero-secondary-cta"
-            >
-              Browse Departments →
-            </button>
-          </div>
+        <h1>
+          Your Health, Our Priority — <br />
+          <span>Medicine &amp; Wellness Delivered</span>
+        </h1>
 
-          <div className="hero-stats-row">
-            <div className="hero-stat-item">
-              <strong>500+</strong>
-              <span>Verified Medicines</span>
-            </div>
-            <div className="hero-stat-item">
-              <strong>100%</strong>
-              <span>FEFO Batch & Expiry Checked</span>
-            </div>
-            <div className="hero-stat-item">
-              <strong>99.8%</strong>
-              <span>On-Time Delivery</span>
-            </div>
-          </div>
+        <p>
+          Explore authentic pharmaceuticals, OTC remedies, essential vitamins,
+          and daily healthcare supplies curated for your family&apos;s well-being.
+        </p>
+
+        <div className="hero-buttons">
+          <Link to="/medicines" className="hero-primary">
+            Explore Medicines 💊
+          </Link>
+
+          <button
+            type="button"
+            className="hero-secondary"
+            onClick={() => navigate("/medicines?category=Vitamins")}
+          >
+            View Immunity Care →
+          </button>
+        </div>
+
+        <div className="hero-stats">
+          <div><strong>500+</strong><span>Medicines</span></div>
+          <div><strong>100%</strong><span>Genuine Stock</span></div>
+          <div><strong>4.8 ⭐</strong><span>Patient Rating</span></div>
         </div>
       </section>
 
-      {/* Shop By Category Section */}
-      <section className="categories-showcase-section">
-        <div className="section-header-centered">
-          <span className="section-subtitle">Curated Healthcare</span>
-          <h2 className="section-title">Shop By Department</h2>
-          <p className="section-desc">Handpicked clinical formulations organized for fast, accurate health care</p>
+      <section className="home-section">
+        <div className="section-head">
+          <span className="subtag">Departments</span>
+          <h2>Shop By Category</h2>
         </div>
 
         <div className="category-grid">
-          {categories.map((cat) => (
+          {categories.map((item) => (
             <div
-              key={cat.name}
+              key={item.name}
               className="category-card"
-              onClick={() => navigate(`/medicines?category=${encodeURIComponent(cat.query)}`)}
+              onClick={() => navigate(`/medicines?category=${encodeURIComponent(item.name)}`)}
             >
-              <img src={cat.image} alt={cat.name} className="category-card-image" />
-              <div className="category-card-overlay">
-                <h3>{cat.name}</h3>
-                <p>{cat.tagline}</p>
-                <span className="cat-explore-btn">Browse Products →</span>
+              <img src={item.image} alt={item.name} />
+
+              <div className="category-overlay">
+                <h3>{item.name}</h3>
+                <p>{item.tagline}</p>
+                <span>Explore →</span>
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Trending / Featured Medicines Section */}
-      {featuredMedicines.length > 0 && (
-        <section className="trending-products-section">
-          <div className="trending-header-bar">
-            <div>
-              <span className="section-subtitle">Must-Haves</span>
-              <h2 className="section-title">Trending Medicines This Week</h2>
-              <p className="section-desc">Top prescribed and frequently refilled medical essentials</p>
-            </div>
-            <Link to="/medicines" className="view-all-link">
-              View All Medicines →
-            </Link>
-          </div>
-
-          <div className="products">
-            {featuredMedicines.map((medicine) => (
-              <MedicineCard key={medicine.id} medicine={medicine} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Promo Banner / Flash Deal */}
-      <section className="promo-banner-section">
-        <div className="promo-banner-content">
-          <span className="promo-badge">EXCLUSIVE FLASH DISCOUNT</span>
-          <h2>Save Flat 20% on Monthly Medicines & Prescriptions</h2>
-          <p>
-            From everyday pain relief to chronic prescription refills and immunity boosters. Use coupon code during checkout:
-          </p>
-          <div className="promo-coupon-box">
-            <span className="coupon-code">PHARMA20</span>
-            <span className="coupon-desc">Applies to all medicines & healthcare products</span>
-          </div>
+      <section className="home-section">
+        <div className="section-head row">
           <div>
-            <Link to="/medicines" className="promo-cta-btn">
-              Claim Your Discount Now
-            </Link>
+            <span className="subtag">Patient Favourites</span>
+            <h2>Top Rated Medicines</h2>
+          </div>
+
+          <Link to="/medicines" className="view-all">
+            View All Medicines →
+          </Link>
+        </div>
+
+        <div className="rooms-grid">
+          {trending.map((medicine) => (
+            <MedicineCard key={medicine.id} medicine={medicine} />
+          ))}
+        </div>
+      </section>
+
+      <section className="promo-banner">
+        <span className="promo-tag">EXCLUSIVE OFFER</span>
+        <h2>Flat 20% OFF On Your Medicine Order</h2>
+        <p>Add medicines to your cart and apply this code before checkout:</p>
+        <div className="coupon-box">PHARMA20</div>
+        <Link to="/medicines" className="promo-btn">
+          Claim Your Discount
+        </Link>
+      </section>
+
+      <section className="home-section">
+        <div className="section-head">
+          <span className="subtag">Our Promise</span>
+          <h2>Why Order With Us?</h2>
+        </div>
+
+        <div className="perks-grid">
+          <div className="perk-box">
+            <div>💊</div>
+            <h3>Verified Medicines</h3>
+            <p>Every formulation is sourced from licensed pharmaceutical brands.</p>
+          </div>
+
+          <div className="perk-box">
+            <div>💰</div>
+            <h3>Best Prices</h3>
+            <p>Transparent pricing with clear savings shown before you pay.</p>
+          </div>
+
+          <div className="perk-box">
+            <div>⚡</div>
+            <h3>Fast Dispatch</h3>
+            <p>Your order is confirmed immediately for cold-chain delivery.</p>
+          </div>
+
+          <div className="perk-box">
+            <div>🔄</div>
+            <h3>Easy Cancellation</h3>
+            <p>Change of plans? Cancel from My Orders in one click.</p>
           </div>
         </div>
       </section>
 
-      {/* Why Choose Us */}
-      <section className="why-us-section">
-        <div className="section-header-centered">
-          <span className="section-subtitle">Our Promise</span>
-          <h2 className="section-title">Why Choose PharmaCare?</h2>
+      <section className="home-section">
+        <div className="section-head">
+          <span className="subtag">Sample Reviews</span>
+          <h2>Trusted By Families</h2>
         </div>
 
-        <div className="perks-four-grid">
-          <div className="perk-box">
-            <div className="perk-circle-icon">💊</div>
-            <h3>100% Authentic Medicines</h3>
-            <p>Directly sourced from licensed pharmaceutical manufacturers like Cipla, Abbott, GSK & Micro Labs.</p>
+        <div className="testimonials">
+          <div className="testimonial">
+            <div>⭐⭐⭐⭐⭐</div>
+            <p>&quot;Genuine packaging, fast delivery and super easy checkout.&quot;</p>
+            <h4>Aanya • Mumbai</h4>
           </div>
 
-          <div className="perk-box">
-            <div className="perk-circle-icon">⚡</div>
-            <h3>Express 2-Hour Delivery</h3>
-            <p>Fast doorstep delivery with temperature-safe cold-chain packaging for sensitive medicines.</p>
+          <div className="testimonial">
+            <div>⭐⭐⭐⭐⭐</div>
+            <p>&quot;Paid with UPI in seconds and received my prescription invoice right away.&quot;</p>
+            <h4>Rahul • Bengaluru</h4>
           </div>
 
-          <div className="perk-box">
-            <div className="perk-circle-icon">💳</div>
-            <h3>Safe & Flexible Payments</h3>
-            <p>Pay effortlessly with UPI, credit/debit cards, Net Banking, or Cash on Delivery at your door.</p>
-          </div>
-
-          <div className="perk-box">
-            <div className="perk-circle-icon">🛡️</div>
-            <h3>Batch & Expiry Traceability</h3>
-            <p>100% FEFO batch traceability with automated expiry protection to ensure patient safety always.</p>
+          <div className="testimonial">
+            <div>⭐⭐⭐⭐⭐</div>
+            <p>&quot;Saved my parents&apos; monthly vitamins in Favorites for instant refills!&quot;</p>
+            <h4>Pooja • Hyderabad</h4>
           </div>
         </div>
       </section>

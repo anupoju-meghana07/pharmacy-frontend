@@ -1,226 +1,172 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import { addFavorite, removeFavorite, setFavorites } from "../features/favoritesSlice";
-import { addWishlist, removeWishlist, setWishlist } from "../features/wishlistSlice";
-import { addToCart, setCart } from "../features/cartSlice";
-import { isAuthorizedAdmin } from "../services/authService";
 import {
-  hasBackendConnection,
-  addFavoriteApi,
-  removeFavoriteApi,
-  addWishlistApi,
-  removeWishlistApi,
-  addToCartApi,
-} from "../services/api";
+  addFavorite,
+  removeFavorite
+} from "../features/favoritesSlice";
+import { addToCart } from "../features/cartSlice";
+import { getUser, isAdmin } from "../services/auth";
+import {
+  formatINR,
+  getDiscountPercent,
+  getOriginalPrice
+} from "../utils/pricing";
+import "../styles/catalog.css";
+
+const FALLBACK_IMG =
+  "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?auto=format&fit=crop&w=600&q=80";
 
 function MedicineCard({ medicine, onDelete }) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
-  const favorites = useSelector((state) => state.favorites || []);
-  const wishlist = useSelector((state) => state.wishlist || []);
+  // Edit / Delete are shown only to admins, and only on pages
+  // that pass an onDelete function (Medicines page)
+  const canManage = isAdmin() && onDelete;
 
-  const isFavorite = favorites.some(
-    (item) => String(item.medicineId || item.id) === String(medicine.id)
-  );
-  const isWishlisted = wishlist.some(
-    (item) => String(item.medicineId || item.id) === String(medicine.id)
+  const isFavorite = useSelector((state) =>
+    state.favorites.items.some((item) => String(item.id) === String(medicine.id))
   );
 
-  const user = JSON.parse(localStorage.getItem("user") || "null");
-  const token = localStorage.getItem("pharma_access_token");
-  const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
-  const isAdmin = isLoggedIn && isAuthorizedAdmin(user?.email, user);
-  const outOfStock = (medicine.stock ?? 0) <= 0;
+  const inCart = useSelector((state) =>
+    state.cart.items.some((item) => String(item.id) === String(medicine.id))
+  );
 
-  async function handleFavoriteToggle() {
-    if (hasBackendConnection()) {
-      try {
-        const updated = isFavorite
-          ? await removeFavoriteApi(medicine.id)
-          : await addFavoriteApi(medicine);
-        dispatch(setFavorites(updated));
-        toast[isFavorite ? "info" : "success"](
-          isFavorite
-            ? `"${medicine.name}" removed from Favorites`
-            : `"${medicine.name}" marked as Favorite! ⭐`
-        );
-        return;
-      } catch (err) {
-        toast.error(err.message || "Failed to update favorites in db.json.");
-        return;
-      }
-    }
+  const originalPrice = getOriginalPrice(medicine);
+  const discount = getDiscountPercent(medicine);
+  const isAvailable = medicine.available !== false && Number(medicine.stock ?? 0) > 0;
+
+  function toggleFavorite() {
     if (isFavorite) {
       dispatch(removeFavorite(medicine.id));
       toast.info(`"${medicine.name}" removed from Favorites`);
     } else {
       dispatch(addFavorite(medicine));
-      toast.success(`"${medicine.name}" marked as Favorite! ⭐`);
+      toast.success(`"${medicine.name}" added to Favorites ❤️`);
     }
   }
 
-  async function handleWishlistToggle() {
-    if (hasBackendConnection()) {
-      try {
-        const updated = isWishlisted
-          ? await removeWishlistApi(medicine.id)
-          : await addWishlistApi(medicine);
-        dispatch(setWishlist(updated));
-        toast[isWishlisted ? "info" : "success"](
-          isWishlisted
-            ? `"${medicine.name}" removed from Wishlist`
-            : `"${medicine.name}" saved to your Wishlist! ❤️`
-        );
-        return;
-      } catch (err) {
-        toast.error(err.message || "Failed to update wishlist in db.json.");
-        return;
-      }
-    }
-    if (isWishlisted) {
-      dispatch(removeWishlist(medicine.id));
-      toast.info(`"${medicine.name}" removed from Wishlist`);
-    } else {
-      dispatch(addWishlist(medicine));
-      toast.success(`"${medicine.name}" saved to your Wishlist! ❤️`);
-    }
-  }
-
-  async function handleAddToCart() {
-    if (outOfStock) {
-      toast.warning(`"${medicine.name}" is currently out of stock.`);
+  function handleAddToCart() {
+    if (inCart) {
+      toast.info("This medicine is already in your cart.");
       return;
     }
-    if (hasBackendConnection()) {
-      try {
-        const updatedCart = await addToCartApi(medicine, 1);
-        dispatch(setCart(updatedCart));
-        toast.success(`"${medicine.name}" added to your Cart! 🛒`);
-        return;
-      } catch (err) {
-        toast.error(err.message || "Failed to add item to db.json cart.");
-        return;
-      }
-    }
+
     dispatch(addToCart({ ...medicine, quantity: 1 }));
-    toast.success(`"${medicine.name}" added to your Cart! 🛒`);
+    toast.success(`"${medicine.name}" added to Cart 🛒`);
   }
 
   function handleBuyNow() {
-    if (outOfStock) {
-      toast.warning(`"${medicine.name}" is currently out of stock.`);
-      return;
-    }
-    if (!isLoggedIn) {
-      toast.warning("Please log in to proceed to checkout.");
-      navigate("/login", { state: { from: "/checkout" } });
-      return;
-    }
-    navigate("/checkout", {
+    const checkoutPage = {
+      pathname: "/checkout",
       state: { directItem: { ...medicine, quantity: 1 } }
-    });
+    };
+
+    if (!getUser()) {
+      toast.warning("Please log in to order this medicine.");
+      navigate("/login", { state: { from: checkoutPage } });
+      return;
+    }
+
+    navigate(checkoutPage.pathname, { state: checkoutPage.state });
   }
 
   return (
-    <div className="med-card-enhanced">
-      <div className="med-media-container">
+    <div className="room-card">
+      <div className="room-media">
         <Link to={`/medicines/${medicine.id}`}>
           <img
             src={medicine.image}
             alt={medicine.name}
-            className="med-product-image"
+            loading="lazy"
             onError={(e) => {
-              e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=500";
+              e.target.src = FALLBACK_IMG;
             }}
           />
         </Link>
 
-        {medicine.category && <span className="med-category-pill">{medicine.category}</span>}
+        {medicine.badge && (
+          <span className="room-badge">{medicine.badge}</span>
+        )}
 
-        <div className="med-quick-icons">
-          <button
-            type="button"
-            className={`med-icon-btn star-btn ${isFavorite ? "active" : ""}`}
-            onClick={handleFavoriteToggle}
-            title={isFavorite ? "Remove from Favorites" : "Mark as Favorite"}
-          >
-            {isFavorite ? "⭐" : "☆"}
-          </button>
+        {discount > 0 && (
+          <span className="room-discount">-{discount}%</span>
+        )}
 
-          <button
-            type="button"
-            className={`med-icon-btn heart-btn ${isWishlisted ? "active" : ""}`}
-            onClick={handleWishlistToggle}
-            title={isWishlisted ? "Remove from Wishlist" : "Save to Wishlist"}
-          >
-            {isWishlisted ? "❤️" : "🤍"}
-          </button>
-        </div>
+        <button
+          type="button"
+          className="heart-btn"
+          onClick={toggleFavorite}
+          title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+        >
+          {isFavorite ? "❤️" : "🤍"}
+        </button>
       </div>
 
-      <div className="med-card-body">
-        <span className="med-brand-subtag">{medicine.brand}</span>
-        <h3 className="med-card-title">
-          <Link to={`/medicines/${medicine.id}`}>{medicine.name}</Link>
-        </h3>
-
-        <div className="med-meta-line">
-          <span className="med-rating">⭐ {medicine.rating || 4.5}</span>
-          <span className="med-verified-tag">
-            {outOfStock ? "⚠️ Out of Stock" : `✓ ${medicine.stock} in stock`}
+      <div className="room-body">
+        <div className="room-meta-top">
+          <span className="room-hotel">{medicine.brand}</span>
+          <span className="room-rating">
+            ⭐ {medicine.rating || 4.5} ({medicine.reviewsCount || 64})
           </span>
         </div>
 
-        <div className="med-price-line">
-          <span className="med-current-price">₹{medicine.price}</span>
-          <span className="med-unit-label">per pack</span>
+        <h3 className="room-title">
+          <Link to={`/medicines/${medicine.id}`}>{medicine.name}</Link>
+        </h3>
+
+        <p className="room-info">
+          💊 {medicine.category} • {medicine.strength || medicine.dosageForm} • {medicine.stock} in stock
+        </p>
+
+        <div className="room-price-row">
+          <span className="room-price">{formatINR(medicine.price)}</span>
+          {originalPrice > medicine.price && (
+            <span className="room-old-price">{formatINR(originalPrice)}</span>
+          )}
+          <span className="room-night">/ pack</span>
         </div>
 
-        <div className="med-action-buttons-row">
-          <button
-            type="button"
-            className="med-add-cart-btn"
-            onClick={handleAddToCart}
-            disabled={outOfStock}
-            style={outOfStock ? { opacity: 0.5, cursor: "not-allowed" } : {}}
-          >
-            🛒 Add to Cart
-          </button>
+        {isAvailable ? (
+          <div className="room-actions">
+            <button
+              type="button"
+              className="btn-cart"
+              onClick={handleAddToCart}
+            >
+              {inCart ? "✓ In Cart" : "🛒 Add to Cart"}
+            </button>
 
-          <button
-            type="button"
-            className="med-buy-now-btn"
-            onClick={handleBuyNow}
-            disabled={outOfStock}
-            style={outOfStock ? { opacity: 0.5, cursor: "not-allowed" } : {}}
-          >
-            ⚡ Buy Now
-          </button>
-        </div>
+            <button
+              type="button"
+              className="btn-book"
+              onClick={handleBuyNow}
+            >
+              ⚡ Buy Now
+            </button>
+          </div>
+        ) : (
+          <p className="room-sold-out">Currently out of stock</p>
+        )}
 
-        <div className="med-secondary-actions">
-          <Link to={`/medicines/${medicine.id}`} className="med-details-link">
-            Details →
-          </Link>
+        <div className="room-secondary">
+          <Link to={`/medicines/${medicine.id}`}>View Details</Link>
 
-          {isAdmin && (
-            <div className="med-admin-btn-group">
-              <Link to="/admin/medicines" className="med-admin-edit-pill" title="Admin: Manage medicine">
-                ⚙️ Edit
+          {canManage && (
+            <>
+              <Link to={`/edit-medicine/${medicine.id}`} className="edit-link">
+                ✏️ Edit
               </Link>
-              {onDelete && (
-                <button
-                  type="button"
-                  className="med-admin-delete-pill"
-                  onClick={() => onDelete(medicine.id)}
-                  title="Admin: Delete medicine"
-                >
-                  🗑️ Del
-                </button>
-              )}
-            </div>
+
+              <button
+                type="button"
+                className="delete-link"
+                onClick={() => onDelete(medicine.id)}
+              >
+                🗑️ Delete
+              </button>
+            </>
           )}
         </div>
       </div>

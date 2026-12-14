@@ -1,179 +1,132 @@
-import { useEffect } from "react";
-import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import { removeFavorite, setFavorites } from "../features/favoritesSlice";
-import { addToCart, setCart } from "../features/cartSlice";
 import {
-  hasBackendConnection,
-  getFavoritesApi,
-  removeFavoriteApi,
-  addToCartApi,
-} from "../services/api";
+  clearFavorites,
+  removeFavorite
+} from "../features/favoritesSlice";
+import { addToCart } from "../features/cartSlice";
+import { getUser } from "../services/auth";
+import { formatINR } from "../utils/pricing";
+import "../styles/catalog.css";
 
 function Favorites() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const favorites = useSelector((state) => state.favorites || []);
-  const token = localStorage.getItem("pharma_access_token");
-  const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
 
-  useEffect(() => {
-    if (hasBackendConnection()) {
-      getFavoritesApi()
-        .then((res) => {
-          if (Array.isArray(res)) dispatch(setFavorites(res));
-        })
-        .catch(() => {});
-    }
-  }, [dispatch, isLoggedIn]);
+  const favorites = useSelector((state) => state.favorites.items);
 
-  const handleAddToCart = async (medicine) => {
-    if ((medicine.stock ?? 0) <= 0) {
-      toast.warning(`"${medicine.name}" is out of stock.`);
-      return;
-    }
-    const normalizedMed = { ...medicine, id: medicine.medicineId || medicine.id };
-    if (hasBackendConnection()) {
-      try {
-        const updatedCart = await addToCartApi(normalizedMed, 1);
-        dispatch(setCart(updatedCart));
-        toast.success(`"${medicine.name}" added to your Cart! 🛒`);
-        return;
-      } catch (err) {
-        toast.error(err.message || "Failed to update cart in db.json.");
-        return;
+  function handleMoveToCart(medicine) {
+    dispatch(addToCart({ ...medicine, quantity: 1 }));
+    dispatch(removeFavorite(medicine.id));
+    toast.success(`"${medicine.name}" moved to your Cart 🛒`);
+  }
+
+  function handleBuyNow(medicine) {
+    const checkoutPage = {
+      pathname: "/checkout",
+      state: {
+        directItem: { ...medicine, quantity: 1 }
       }
-    }
-    dispatch(addToCart({ ...normalizedMed, quantity: 1 }));
-    toast.success(`"${medicine.name}" added to your Cart! 🛒`);
-  };
+    };
 
-  const handleBuyNow = (medicine) => {
-    if ((medicine.stock ?? 0) <= 0) {
-      toast.warning(`"${medicine.name}" is out of stock.`);
+    if (!getUser()) {
+      toast.warning("Please log in to order this medicine.");
+      navigate("/login", { state: { from: checkoutPage } });
       return;
     }
-    if (!isLoggedIn) {
-      toast.warning("Please log in to proceed to checkout.");
-      navigate("/login", { state: { from: "/checkout" } });
-      return;
-    }
-    navigate("/checkout", {
-      state: { directItem: { ...medicine, id: medicine.medicineId || medicine.id, quantity: 1 } }
-    });
-  };
 
-  const handleRemove = async (medicine) => {
-    const medId = medicine.medicineId || medicine.id;
-    if (hasBackendConnection()) {
-      try {
-        const updated = await removeFavoriteApi(medId);
-        dispatch(setFavorites(updated));
-        toast.info(`"${medicine.name}" removed from Favorites`);
-        return;
-      } catch (err) {
-        toast.error(err.message || "Failed to remove favorite from db.json.");
-        return;
-      }
-    }
-    dispatch(removeFavorite(medId));
+    navigate(checkoutPage.pathname, { state: checkoutPage.state });
+  }
+
+  function handleRemove(medicine) {
+    dispatch(removeFavorite(medicine.id));
     toast.info(`"${medicine.name}" removed from Favorites`);
-  };
+  }
+
+  if (favorites.length === 0) {
+    return (
+      <div className="empty-box">
+        <div className="empty-icon">💖</div>
+        <h1>Your Favorites</h1>
+        <p>Tap the heart on any medicine to save it here for quick refills.</p>
+        <Link to="/medicines" className="primary-link">
+          Explore Medicines
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="favorites-page-container">
-      <div className="favorites-header-bar">
+    <div className="catalog-page">
+      <div className="catalog-hero">
         <div>
-          <span className="page-subtag">Starred & Daily Essentials</span>
-          <h1>⭐ My Favorite Medicines ({favorites.length})</h1>
-          <p className="page-desc">
-            Quick-access list for your repeat prescriptions, chronic care medications, and trusted healthcare supplies.
-          </p>
+          <span className="subtag">Saved For Later</span>
+          <h1>My Favorites ({favorites.length})</h1>
         </div>
 
-        {favorites.length > 0 && (
-          <Link to="/medicines" className="continue-browse-pill">
-            ← Browse All Medicines
-          </Link>
-        )}
+        <button
+          type="button"
+          className="admin-cta danger"
+          onClick={() => dispatch(clearFavorites())}
+        >
+          Clear All
+        </button>
       </div>
 
-      {favorites.length === 0 ? (
-        <div className="empty-state-card">
-          <div className="empty-state-icon">⭐</div>
-          <h2>No Favorite Medicines Saved Yet</h2>
-          <p>
-            Star medicines that you or your family take regularly to easily reorder them anytime without searching.
-          </p>
-          <Link to="/medicines" className="primary-action-btn">
-            Browse Medicines Catalog
-          </Link>
-        </div>
-      ) : (
-        <div className="favorites-cards-grid">
-          {favorites.map((medicine) => {
-            const medId = medicine.medicineId || medicine.id;
-            return (
-              <div key={medicine.id} className="fav-med-card">
-                <div className="fav-media-box">
-                  <Link to={`/medicines/${medId}`}>
-                    <img
-                      src={medicine.image}
-                      alt={medicine.name}
-                      onError={(e) => {
-                        e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400";
-                      }}
-                    />
-                  </Link>
-                  <button
-                    type="button"
-                    className="fav-remove-badge"
-                    onClick={() => handleRemove(medicine)}
-                    title="Remove from favorites"
-                  >
-                    ✕
-                  </button>
-                </div>
+      <div className="rooms-grid">
+        {favorites.map((medicine) => (
+          <div key={medicine.id} className="room-card">
+            <div className="room-media">
+              <Link to={`/medicines/${medicine.id}`}>
+                <img src={medicine.image} alt={medicine.name} />
+              </Link>
 
-                <div className="fav-body">
-                  <span className="fav-category-pill">{medicine.category || "Pharmacy"}</span>
-                  <h3 className="fav-med-title">
-                    <Link to={`/medicines/${medId}`}>{medicine.name}</Link>
-                  </h3>
-                  <p className="fav-brand-text">By {medicine.brand}</p>
-                  <p className="fav-rating-text">⭐ {medicine.rating || 4.5} rating</p>
+              <button
+                type="button"
+                className="heart-btn"
+                onClick={() => handleRemove(medicine)}
+                title="Remove from Favorites"
+              >
+                ✕
+              </button>
+            </div>
 
-                  <div className="fav-price-row">
-                    <span className="fav-price">₹{medicine.price}</span>
-                    <span className="fav-rx-status">✓ Clinical Verified</span>
-                  </div>
+            <div className="room-body">
+              <span className="room-hotel">{medicine.brand}</span>
 
-                  <div className="fav-actions-row">
-                    <button
-                      type="button"
-                      className="fav-add-cart-btn"
-                      onClick={() => handleAddToCart(medicine)}
-                    >
-                      🛒 Cart
-                    </button>
-                    <button
-                      type="button"
-                      className="fav-buy-now-btn"
-                      onClick={() => handleBuyNow(medicine)}
-                    >
-                      ⚡ Buy Now
-                    </button>
-                    <Link to={`/medicines/${medId}`} className="fav-details-btn">
-                      Details
-                    </Link>
-                  </div>
-                </div>
+              <h3 className="room-title">
+                <Link to={`/medicines/${medicine.id}`}>{medicine.name}</Link>
+              </h3>
+
+              <p className="room-info">💊 {medicine.category} • {medicine.strength}</p>
+
+              <div className="room-price-row">
+                <span className="room-price">{formatINR(medicine.price)}</span>
+                <span className="room-night">/ pack</span>
               </div>
-            );
-          })}
-        </div>
-      )}
+
+              <div className="room-actions">
+                <button
+                  type="button"
+                  className="btn-cart"
+                  onClick={() => handleMoveToCart(medicine)}
+                >
+                  🛒 Move to Cart
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-book"
+                  onClick={() => handleBuyNow(medicine)}
+                >
+                  ⚡ Buy Now
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

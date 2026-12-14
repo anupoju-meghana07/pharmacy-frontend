@@ -1,55 +1,37 @@
 import { useState } from "react";
-import { useSelector, useDispatch } from "react-redux";
-import { useLocation, useNavigate, Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
+import api from "../services/api";
+import { getUser } from "../services/auth";
 import { clearCart } from "../features/cartSlice";
-import { hasBackendConnection, placeOnlineOrderApi, clearCartApi } from "../services/api";
-
-function buildStaticOrderRecord({ itemsToOrder, address, paymentLabel, couponCode, subtotal, discount, shipping, totalAmount }) {
-  const orderId = `PH-${Date.now().toString().slice(-9)}`;
-  const now = new Date();
-  const delivery = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
-  return {
-    id: orderId,
-    orderId,
-    orderDate: now.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-    estimatedDelivery: delivery.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
-    status: "Confirmed",
-    shippingAddress: address,
-    paymentMethod: paymentLabel,
-    couponCode: couponCode.trim().toUpperCase() || null,
-    subtotal,
-    discount,
-    shipping,
-    totalAmount,
-    items: itemsToOrder.map((item) => ({
-      id: item.medicineId || item.id,
-      medicine_id: item.medicineId || item.id,
-      name: item.name,
-      brand: item.brand,
-      image: item.image,
-      price: Number(item.price) || 0,
-      quantity: Number(item.quantity || 1),
-      total_price: (Number(item.price) || 0) * Number(item.quantity || 1),
-    })),
-  };
-}
+import { addDays, todayString } from "../utils/dates";
+import {
+  COUPONS,
+  TAX_PERCENT,
+  calculateTotals,
+  formatINR
+} from "../utils/pricing";
+import "../styles/checkout.css";
 
 function Checkout() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const location = useLocation();
+  const user = getUser();
 
   const directItem = location.state?.directItem;
-  const passedCoupon = location.state?.couponCode || "";
-  const cartItems = useSelector((state) => state.cart || []);
-  const itemsToOrder = directItem ? [directItem] : cartItems;
+  const cartItems = useSelector((state) => state.cart.items);
+  const coupon = useSelector((state) => state.cart.coupon);
 
-  const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+  const items = directItem ? [directItem] : cartItems;
+  const discountPercent = directItem ? 0 : COUPONS[coupon] || 0;
+  const totals = calculateTotals(items, discountPercent);
 
   const [address, setAddress] = useState({
-    fullName: storedUser?.name || "",
+    fullName: user?.name || "",
     phone: "",
+    email: user?.email || "",
     street: "",
     city: "",
     state: "",
@@ -57,275 +39,321 @@ function Checkout() {
   });
 
   const [paymentMethod, setPaymentMethod] = useState("card");
-  const [couponCode, setCouponCode] = useState(passedCoupon);
 
-  const [cardDetails, setCardDetails] = useState({
-    cardNumber: "",
-    cardHolder: storedUser?.name || "",
+  const [card, setCard] = useState({
+    number: "",
+    holder: "",
     expiry: "",
     cvv: ""
   });
 
   const [upiMethod, setUpiMethod] = useState("gpay");
   const [upiId, setUpiId] = useState("");
-  const [selectedBank, setSelectedBank] = useState("HDFC Bank");
+  const [bank, setBank] = useState("HDFC Bank");
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingStep, setProcessingStep] = useState("");
 
-  const subtotal = itemsToOrder.reduce(
-    (acc, item) => acc + (Number(item.price) || 0) * (item.quantity || 1),
-    0
-  );
-  const discount = couponCode.trim().toUpperCase() === "PHARMA20" ? Math.round(subtotal * 0.2) : 0;
-  const discountedSubtotal = Math.max(0, subtotal - discount);
-  const shipping = discountedSubtotal > 499 || itemsToOrder.length === 0 ? 0 : 49;
-  const totalAmount = discountedSubtotal + shipping;
-
-  const handleAddressChange = (e) => {
+  function handleAddressChange(e) {
     setAddress({ ...address, [e.target.name]: e.target.value });
-  };
+  }
 
-  const handleCardNumberChange = (e) => {
-    const value = e.target.value.replace(/\D/g, "").slice(0, 16);
-    const formatted = value.replace(/(\d{4})(?=\d)/g, "$1 ");
-    setCardDetails({ ...cardDetails, cardNumber: formatted });
-  };
+  function handleCardNumber(e) {
+    const digits = e.target.value.replace(/\D/g, "").slice(0, 16);
+    const formatted = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
 
-  const handleExpiryChange = (e) => {
+    setCard({ ...card, number: formatted });
+  }
+
+  function handleExpiry(e) {
     let value = e.target.value.replace(/\D/g, "").slice(0, 4);
+
     if (value.length > 2) {
       value = `${value.slice(0, 2)}/${value.slice(2)}`;
     }
-    setCardDetails({ ...cardDetails, expiry: value });
-  };
 
-  const handlePlaceOrder = async (e) => {
-    e.preventDefault();
+    setCard({ ...card, expiry: value });
+  }
 
-    const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
-    if (!isLoggedIn) {
-      toast.warning("Please log in to place a medicine order.");
-      navigate("/login", { state: { from: location } });
-      return;
+  function validate() {
+    if (
+      !address.fullName.trim() ||
+      !address.email.trim() ||
+      !address.street.trim() ||
+      !address.city.trim() ||
+      !address.state.trim()
+    ) {
+      return "Please fill in all delivery address fields.";
     }
 
-    if (!address.fullName || !address.phone || !address.street || !address.city || !address.state || !address.pincode) {
-      toast.error("Please fill in all delivery address fields.");
-      return;
+    if (address.phone.length !== 10) {
+      return "Please enter a valid 10-digit mobile number.";
     }
 
-    if (address.phone.trim().length < 10) {
-      toast.error("Please enter a valid 10-digit mobile number.");
-      return;
-    }
-
-    if (address.pincode.trim().length !== 6) {
-      toast.error("Please enter a valid 6-digit PIN code.");
-      return;
+    if (address.pincode.length !== 6) {
+      return "Please enter a valid 6-digit PIN code.";
     }
 
     if (paymentMethod === "card") {
-      const cleanNum = cardDetails.cardNumber.replace(/\s/g, "");
-      if (cleanNum.length < 16) {
-        toast.error("Please enter a valid 16-digit card number.");
-        return;
+      if (card.number.replace(/\s/g, "").length < 16) {
+        return "Please enter a valid 16-digit card number.";
       }
-      if (!cardDetails.cardHolder.trim()) {
-        toast.error("Please enter the name on your card.");
-        return;
+      if (!card.holder.trim()) {
+        return "Please enter the cardholder name.";
       }
-      if (cardDetails.expiry.length < 5) {
-        toast.error("Please enter a valid expiry date (MM/YY).");
-        return;
+      if (card.expiry.length < 5) {
+        return "Please enter a valid expiry date (MM/YY).";
       }
-      if (cardDetails.cvv.length < 3) {
-        toast.error("Please enter a valid 3-digit CVV.");
-        return;
-      }
-    } else if (paymentMethod === "upi" && upiMethod === "id") {
-      if (!upiId || !upiId.includes("@")) {
-        toast.error("Please enter a valid UPI ID (e.g., username@okhdfcbank).");
-        return;
+      if (card.cvv.length < 3) {
+        return "Please enter a valid 3-digit CVV.";
       }
     }
 
-    const paymentLabel =
-      paymentMethod === "card"
-        ? `Card (ending in ${cardDetails.cardNumber.slice(-4)})`
-        : paymentMethod === "upi"
-        ? `UPI (${upiMethod.toUpperCase()}${upiId ? `: ${upiId}` : ""})`
-        : paymentMethod === "netbanking"
-        ? `Net Banking (${selectedBank})`
-        : "Cash on Delivery (COD)";
+    if (paymentMethod === "upi" && upiMethod === "id" && !upiId.includes("@")) {
+      return "Please enter a valid UPI ID (for example name@okhdfcbank).";
+    }
+
+    return "";
+  }
+
+  function getPaymentLabel() {
+    if (paymentMethod === "card") {
+      return `Card (ending ${card.number.slice(-4)})`;
+    }
+
+    if (paymentMethod === "upi") {
+      return `UPI (${upiMethod === "id" ? upiId : upiMethod.toUpperCase()})`;
+    }
+
+    if (paymentMethod === "netbanking") {
+      return `Net Banking (${bank})`;
+    }
+
+    return "Cash on Delivery (COD)";
+  }
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  async function handlePlaceOrder(e) {
+    e.preventDefault();
+
+    const error = validate();
+
+    if (error) {
+      toast.error(error);
+      return;
+    }
+
+    setIsProcessing(true);
 
     try {
-      setIsProcessing(true);
+      // 1. Verify medicine stock availability in db.json
+      setProcessingStep("Checking medicine stock in pharmacy inventory...");
 
-      let orderResult;
-      if (hasBackendConnection()) {
-        setProcessingStep("Saving prescription order to db.json & updating stock...");
-        const payload = {
-          items: itemsToOrder.map((item) => ({
-            medicine_id: String(item.medicineId || item.id),
-            name: item.name,
-            brand: item.brand,
-            image: item.image,
-            price: Number(item.price) || 0,
-            quantity: Number(item.quantity || 1),
-          })),
-          shippingAddress: address,
-          paymentMethod,
-          paymentLabel,
-          couponCode: couponCode.trim().toUpperCase() || null,
-          subtotal,
-          discount,
-          shipping,
-          totalAmount,
-        };
-
-        orderResult = await placeOnlineOrderApi(payload);
-        if (!directItem) {
-          await clearCartApi();
-          dispatch(clearCart());
+      const liveStockMap = {};
+      for (const item of items) {
+        const res = await api.get(`/medicines/${item.id}`);
+        const med = res.data;
+        const availableStock = Number(med.stock ?? 0);
+        if (med.available === false || availableStock < Number(item.quantity || 1)) {
+          toast.error(`"${item.name}" does not have enough stock (${availableStock} available).`);
+          setIsProcessing(false);
+          return;
         }
-        toast.success("Order placed & saved to db.json successfully! 🚚💊");
-      } else {
-        setProcessingStep("Confirming prescription order & generating invoice...");
-        orderResult = buildStaticOrderRecord({
-          itemsToOrder,
-          address,
-          paymentLabel,
-          couponCode,
-          subtotal,
-          discount,
-          shipping,
-          totalAmount,
-        });
-        const existing = JSON.parse(localStorage.getItem("orders") || "[]");
-        localStorage.setItem("orders", JSON.stringify([orderResult, ...(Array.isArray(existing) ? existing : [])]));
-        if (!directItem) {
-          dispatch(clearCart());
-        }
-        toast.success("Order placed successfully! 🚚💊");
+        liveStockMap[item.id] = availableStock;
       }
 
-      navigate(`/order-success/${orderResult.orderId}`, {
-        state: { order: orderResult }
-      });
+      // 2. Simulated payment gateway
+      setProcessingStep("Connecting to secure payment gateway...");
+      await wait(700);
+
+      setProcessingStep("Authorizing transaction...");
+      await wait(700);
+
+      // 3. Save order records to db.json and update stock
+      setProcessingStep("Confirming your prescription order...");
+
+      const orderId = `PH-${Date.now().toString().slice(-6)}-${Math.floor(
+        100 + Math.random() * 900
+      )}`;
+      const paymentLabel = getPaymentLabel();
+      const estimatedDelivery = addDays(todayString(), 2);
+
+      for (const item of items) {
+        const qty = Number(item.quantity || 1);
+        await api.post("/orders", {
+          orderId,
+          medicineId: item.id,
+          medicineName: item.name,
+          brand: item.brand,
+          category: item.category,
+          image: item.image,
+          userId: user.id,
+          userName: user.name,
+          patientName: address.fullName.trim(),
+          patientPhone: address.phone,
+          patientEmail: address.email.trim(),
+          shippingAddress: {
+            fullName: address.fullName.trim(),
+            phone: address.phone,
+            street: address.street.trim(),
+            city: address.city.trim(),
+            state: address.state.trim(),
+            pincode: address.pincode.trim()
+          },
+          quantity: qty,
+          pricePerUnit: Number(item.price),
+          totalPrice: Number(item.price) * qty,
+          discountPercent,
+          taxPercent: TAX_PERCENT,
+          estimatedDelivery,
+          paymentMethod: paymentLabel,
+          paymentStatus:
+            paymentMethod === "cod" ? "Pay on delivery" : "Paid",
+          status: "confirmed",
+          createdAt: new Date().toISOString()
+        });
+
+        const nextStock = Math.max(0, liveStockMap[item.id] - qty);
+        await api.patch(`/medicines/${item.id}`, {
+          stock: nextStock,
+          available: nextStock > 0
+        });
+      }
+
+      if (!directItem) {
+        dispatch(clearCart());
+      }
+
+      toast.success("Order confirmed! 🎉");
+
+      navigate(`/order-success/${orderId}`, { replace: true });
     } catch (err) {
-      const detail = err.response?.data?.detail || err.message || "Order checkout failed. Ensure json-server is running.";
-      toast.error(detail);
+      console.log("Error placing order:", err);
+      toast.error("Unable to complete order. Is JSON Server running?");
     } finally {
       setIsProcessing(false);
     }
-  };
+  }
 
-  if (itemsToOrder.length === 0) {
+  if (items.length === 0) {
     return (
-      <div className="empty-state-card" style={{ margin: "50px auto" }}>
-        <div className="empty-state-icon">🛒</div>
-        <h2>No Medicines Selected For Checkout</h2>
-        <p>Please select a medicine or add healthcare supplies to your cart first.</p>
-        <Link to="/medicines" className="primary-action-btn">
-          Explore Medicines Catalog
+      <div className="empty-box">
+        <h2>Nothing to check out</h2>
+        <p>Select a medicine or add items to your cart first.</p>
+        <Link to="/medicines" className="primary-link">
+          Explore Medicines
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="checkout-page-container">
+    <div className="checkout-page">
       {isProcessing && (
         <div className="processing-overlay">
           <div className="processing-modal">
-            <div className="payment-spinner"></div>
+            <div className="spinner"></div>
             <h3>Processing Order</h3>
-            <p className="processing-status">{processingStep}</p>
-            <p className="security-notice">🔒 256-Bit SSL Encrypted Healthcare Checkout</p>
+            <p>{processingStep}</p>
+            <small>🔒 Please do not refresh this page</small>
           </div>
         </div>
       )}
 
-      <h1 className="page-title">Checkout & Payment</h1>
+      <h1>Checkout &amp; Payment</h1>
 
       <form onSubmit={handlePlaceOrder} className="checkout-layout">
-        <div className="checkout-main-content">
+        <div className="checkout-main">
           <div className="checkout-card">
-            <h2 className="checkout-section-heading">
-              <span className="step-badge">1</span> Delivery & Patient Address
-            </h2>
+            <h2><span className="step">1</span> Delivery Details</h2>
 
             <div className="form-grid">
-              <div className="form-group full-width">
-                <label>Recipient / Patient Full Name *</label>
+              <div className="full">
+                <label>Full Name *</label>
                 <input
-                  type="text"
                   name="fullName"
-                  placeholder="Enter customer name"
                   value={address.fullName}
                   onChange={handleAddressChange}
+                  placeholder="Patient or recipient name"
                   required
                 />
               </div>
 
-              <div className="form-group">
-                <label>10-Digit Mobile Number *</label>
+              <div>
+                <label>Mobile Number *</label>
                 <input
-                  type="tel"
                   name="phone"
-                  placeholder="e.g. 9876543210"
                   maxLength="10"
                   value={address.phone}
-                  onChange={(e) => setAddress({ ...address, phone: e.target.value.replace(/\D/g, "") })}
+                  onChange={(e) =>
+                    setAddress({
+                      ...address,
+                      phone: e.target.value.replace(/\D/g, "")
+                    })
+                  }
+                  placeholder="10-digit mobile number"
                   required
                 />
               </div>
 
-              <div className="form-group">
-                <label>Delivery PIN Code *</label>
+              <div>
+                <label>Email *</label>
                 <input
-                  type="text"
-                  name="pincode"
-                  placeholder="e.g. 500081"
-                  maxLength="6"
-                  value={address.pincode}
-                  onChange={(e) => setAddress({ ...address, pincode: e.target.value.replace(/\D/g, "") })}
+                  type="email"
+                  name="email"
+                  value={address.email}
+                  onChange={handleAddressChange}
                   required
                 />
               </div>
 
-              <div className="form-group full-width">
-                <label>Address (Flat, House no., Apartment, Street) *</label>
+              <div className="full">
+                <label>Street Address *</label>
                 <input
-                  type="text"
                   name="street"
-                  placeholder="House No., Street Name, Landmark"
                   value={address.street}
                   onChange={handleAddressChange}
+                  placeholder="House / Flat No., Building, Street"
                   required
                 />
               </div>
 
-              <div className="form-group">
-                <label>City / Town *</label>
+              <div>
+                <label>City *</label>
                 <input
-                  type="text"
                   name="city"
-                  placeholder="e.g. Hyderabad"
                   value={address.city}
                   onChange={handleAddressChange}
+                  placeholder="City"
                   required
                 />
               </div>
 
-              <div className="form-group">
+              <div>
                 <label>State *</label>
                 <input
-                  type="text"
                   name="state"
-                  placeholder="e.g. Telangana"
                   value={address.state}
                   onChange={handleAddressChange}
+                  placeholder="State"
+                  required
+                />
+              </div>
+
+              <div>
+                <label>PIN Code *</label>
+                <input
+                  name="pincode"
+                  maxLength="6"
+                  value={address.pincode}
+                  onChange={(e) =>
+                    setAddress({
+                      ...address,
+                      pincode: e.target.value.replace(/\D/g, "")
+                    })
+                  }
+                  placeholder="6-digit PIN code"
                   required
                 />
               </div>
@@ -333,170 +361,191 @@ function Checkout() {
           </div>
 
           <div className="checkout-card">
-            <h2 className="checkout-section-heading">
-              <span className="step-badge">2</span> Select Secure Payment Method
-            </h2>
+            <h2><span className="step">2</span> Payment Method</h2>
 
             <div className="payment-tabs">
-              <button type="button" className={`payment-tab-btn ${paymentMethod === "card" ? "active" : ""}`} onClick={() => setPaymentMethod("card")}>
-                💳 Credit / Debit Card
-              </button>
-              <button type="button" className={`payment-tab-btn ${paymentMethod === "upi" ? "active" : ""}`} onClick={() => setPaymentMethod("upi")}>
-                ⚡ UPI / QR
-              </button>
-              <button type="button" className={`payment-tab-btn ${paymentMethod === "netbanking" ? "active" : ""}`} onClick={() => setPaymentMethod("netbanking")}>
-                🏦 Net Banking
-              </button>
-              <button type="button" className={`payment-tab-btn ${paymentMethod === "cod" ? "active" : ""}`} onClick={() => setPaymentMethod("cod")}>
-                💵 Cash on Delivery
-              </button>
+              {[
+                ["card", "💳 Card"],
+                ["upi", "⚡ UPI"],
+                ["netbanking", "🏦 Net Banking"],
+                ["cod", "💊 Cash on Delivery"]
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={paymentMethod === value ? "active" : ""}
+                  onClick={() => setPaymentMethod(value)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             {paymentMethod === "card" && (
-              <div className="payment-body">
-                <div className="card-mockup-banner">
-                  <span>Supported: Visa, MasterCard, RuPay, Maestro (All Indian Banks)</span>
+              <div className="form-grid">
+                <div className="full">
+                  <label>Card Number</label>
+                  <input
+                    value={card.number}
+                    onChange={handleCardNumber}
+                    placeholder="1234 5678 9012 3456"
+                    maxLength="19"
+                  />
                 </div>
-                <div className="form-grid">
-                  <div className="form-group full-width">
-                    <label>Card Number</label>
-                    <input type="text" placeholder="4532 1234 5678 9012" value={cardDetails.cardNumber} onChange={handleCardNumberChange} maxLength="19" />
-                  </div>
-                  <div className="form-group full-width">
-                    <label>Name on Card</label>
-                    <input type="text" placeholder="Cardholder Name" value={cardDetails.cardHolder} onChange={(e) => setCardDetails({ ...cardDetails, cardHolder: e.target.value })} />
-                  </div>
-                  <div className="form-group">
-                    <label>Expiry Date</label>
-                    <input type="text" placeholder="MM/YY" value={cardDetails.expiry} onChange={handleExpiryChange} maxLength="5" />
-                  </div>
-                  <div className="form-group">
-                    <label>CVV / CVC</label>
-                    <input type="password" placeholder="3 digits" maxLength="3" value={cardDetails.cvv} onChange={(e) => setCardDetails({ ...cardDetails, cvv: e.target.value.replace(/\D/g, "") })} />
-                  </div>
+
+                <div className="full">
+                  <label>Cardholder Name</label>
+                  <input
+                    value={card.holder}
+                    onChange={(e) =>
+                      setCard({ ...card, holder: e.target.value })
+                    }
+                    placeholder="Name printed on card"
+                  />
+                </div>
+
+                <div>
+                  <label>Expiry</label>
+                  <input
+                    value={card.expiry}
+                    onChange={handleExpiry}
+                    placeholder="MM/YY"
+                    maxLength="5"
+                  />
+                </div>
+
+                <div>
+                  <label>CVV</label>
+                  <input
+                    type="password"
+                    maxLength="3"
+                    value={card.cvv}
+                    onChange={(e) =>
+                      setCard({
+                        ...card,
+                        cvv: e.target.value.replace(/\D/g, "")
+                      })
+                    }
+                    placeholder="3 digits"
+                  />
                 </div>
               </div>
             )}
 
             {paymentMethod === "upi" && (
-              <div className="payment-body">
-                <p className="payment-subtitle">Choose your UPI application or enter your Virtual Payment Address (VPA):</p>
-                <div className="upi-options-grid">
-                  {["gpay", "phonepe", "paytm", "id"].map((opt) => (
-                    <label key={opt} className={`upi-radio-card ${upiMethod === opt ? "selected" : ""}`}>
-                      <input type="radio" name="upiMethod" value={opt} checked={upiMethod === opt} onChange={() => setUpiMethod(opt)} />
-                      <span>{opt === "gpay" ? "Google Pay" : opt === "phonepe" ? "PhonePe" : opt === "paytm" ? "Paytm UPI" : "Enter UPI ID"}</span>
+              <div>
+                <div className="upi-options">
+                  {[
+                    ["gpay", "Google Pay"],
+                    ["phonepe", "PhonePe"],
+                    ["paytm", "Paytm"],
+                    ["id", "Enter UPI ID"]
+                  ].map(([value, label]) => (
+                    <label
+                      key={value}
+                      className={upiMethod === value ? "selected" : ""}
+                    >
+                      <input
+                        type="radio"
+                        name="upiMethod"
+                        checked={upiMethod === value}
+                        onChange={() => setUpiMethod(value)}
+                      />
+                      {label}
                     </label>
                   ))}
                 </div>
+
                 {upiMethod === "id" && (
-                  <div className="form-group" style={{ marginTop: "15px" }}>
-                    <label>Enter Your UPI ID</label>
-                    <input type="text" placeholder="username@okhdfcbank" value={upiId} onChange={(e) => setUpiId(e.target.value)} />
-                  </div>
+                  <input
+                    value={upiId}
+                    onChange={(e) => setUpiId(e.target.value)}
+                    placeholder="username@okhdfcbank"
+                  />
                 )}
               </div>
             )}
 
             {paymentMethod === "netbanking" && (
-              <div className="payment-body">
-                <div className="form-group">
-                  <label>Choose Bank</label>
-                  <select value={selectedBank} onChange={(e) => setSelectedBank(e.target.value)} className="bank-select">
-                    <option value="HDFC Bank">HDFC Bank</option>
-                    <option value="State Bank of India (SBI)">State Bank of India (SBI)</option>
-                    <option value="ICICI Bank">ICICI Bank</option>
-                    <option value="Axis Bank">Axis Bank</option>
-                    <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
-                  </select>
-                </div>
+              <div>
+                <label>Choose Bank</label>
+                <select value={bank} onChange={(e) => setBank(e.target.value)}>
+                  <option>HDFC Bank</option>
+                  <option>State Bank of India (SBI)</option>
+                  <option>ICICI Bank</option>
+                  <option>Axis Bank</option>
+                  <option>Kotak Mahindra Bank</option>
+                </select>
               </div>
             )}
 
             {paymentMethod === "cod" && (
-              <div className="payment-body">
-                <div className="cod-info-box">
-                  <span className="cod-icon">💵</span>
-                  <div>
-                    <h4>Pay On Delivery (Cash / UPI at Doorstep)</h4>
-                    <p>Pay securely when your medicine package arrives.</p>
-                  </div>
-                </div>
+              <div className="info-box">
+                💊 Pay the full amount when your medicine order arrives at your
+                doorstep. Your order is confirmed right away.
               </div>
             )}
+
+            <p className="demo-note">
+              Demo only: no real payment is charged and card details are never saved.
+            </p>
           </div>
         </div>
 
         <div className="checkout-sidebar">
           <div className="summary-card">
-            <h2>Order Prescription ({itemsToOrder.length})</h2>
+            <h2>Your Order ({items.length})</h2>
 
-            <div className="checkout-items-preview">
-              {itemsToOrder.map((item) => (
-                <div key={item.id} className="checkout-item-row">
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    onError={(e) => {
-                      e.target.src = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=100";
-                    }}
-                  />
-                  <div className="checkout-item-meta">
-                    <h4>{item.name}</h4>
-                    <p>Qty: {item.quantity || 1} × ₹{(Number(item.price) || 0).toLocaleString("en-IN")}</p>
-                  </div>
-                  <span className="checkout-item-price">
-                    ₹{((Number(item.price) || 0) * (item.quantity || 1)).toLocaleString("en-IN")}
-                  </span>
+            {items.map((item) => (
+              <div key={item.id} className="checkout-item">
+                <img src={item.image} alt={item.name} />
+
+                <div>
+                  <h4>{item.name}</h4>
+                  <p>{item.brand}</p>
+                  <p>{item.quantity || 1} pack(s) × {formatINR(item.price)}</p>
                 </div>
-              ))}
-            </div>
 
-            <div style={{ marginTop: "10px", marginBottom: "10px" }}>
-              <input
-                type="text"
-                placeholder="Promo code (e.g. PHARMA20)"
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value)}
-                style={{ width: "100%", padding: "8px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13px" }}
-              />
-            </div>
+                <strong>{formatINR(item.price * (item.quantity || 1))}</strong>
+              </div>
+            ))}
 
-            <hr className="summary-divider" />
+            <hr />
 
             <div className="summary-row">
               <span>Medicines Subtotal</span>
-              <span>₹{subtotal.toLocaleString("en-IN")}</span>
+              <span>{formatINR(totals.subtotal)}</span>
             </div>
 
-            {discount > 0 && (
-              <div className="summary-row" style={{ color: "#059669" }}>
-                <span>Coupon Discount (PHARMA20)</span>
-                <span>-₹{discount.toLocaleString("en-IN")}</span>
+            {totals.discount > 0 && (
+              <div className="summary-row discount">
+                <span>Discount ({discountPercent}%)</span>
+                <span>-{formatINR(totals.discount)}</span>
               </div>
             )}
 
             <div className="summary-row">
-              <span>Express Delivery Fee</span>
-              <span>{shipping === 0 ? <strong style={{ color: "#059669" }}>FREE</strong> : `₹${shipping}`}</span>
+              <span>Taxes (GST {TAX_PERCENT}%)</span>
+              <span>{formatINR(totals.tax)}</span>
             </div>
 
-            <hr className="summary-divider" />
+            <div className="summary-row">
+              <span>Express Delivery</span>
+              <span>{totals.shipping === 0 ? "FREE" : formatINR(totals.shipping)}</span>
+            </div>
 
-            <div className="summary-row grand-total-row">
+            <hr />
+
+            <div className="summary-row total">
               <span>Total Payable</span>
-              <span>₹{totalAmount.toLocaleString("en-IN")}</span>
+              <span>{formatINR(totals.total)}</span>
             </div>
 
-            <button type="submit" className="pay-now-btn" disabled={isProcessing}>
+            <button type="submit" className="pay-btn" disabled={isProcessing}>
               {paymentMethod === "cod"
-                ? `Place Order (₹${totalAmount.toLocaleString("en-IN")})`
-                : `Pay ₹${totalAmount.toLocaleString("en-IN")} & Complete Order 🔒`}
+                ? `Confirm Order (${formatINR(totals.total)})`
+                : `Pay ${formatINR(totals.total)} & Confirm`}
             </button>
-
-            <p className="guarantee-badge">
-              🛡️ FEFO Batch Allocation & Expiry-Protected Clinical Dispatch
-            </p>
           </div>
         </div>
       </form>

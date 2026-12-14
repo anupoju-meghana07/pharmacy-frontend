@@ -1,50 +1,49 @@
 import { createSlice } from "@reduxjs/toolkit";
 
-const loadFavorites = () => {
+// Load saved favorites when the app starts
+function loadFavorites() {
   try {
-    const saved = localStorage.getItem("favorites");
-    return saved ? JSON.parse(saved) : [];
+    const saved = JSON.parse(localStorage.getItem("favorites"));
+    return Array.isArray(saved) ? saved : [];
   } catch {
     return [];
   }
+}
+
+const initialState = {
+  items: loadFavorites()
 };
 
 const favoritesSlice = createSlice({
   name: "favorites",
-  initialState: loadFavorites(),
+  initialState,
   reducers: {
-    setFavorites: (state, action) => {
-      const next = Array.isArray(action.payload) ? action.payload : [];
-      try {
-        localStorage.setItem("favorites", JSON.stringify(next));
-      } catch {}
-      return next;
-    },
     addFavorite: (state, action) => {
-      const targetId = String(action.payload.medicineId || action.payload.id);
-      const exists = state.find((med) => String(med.medicineId || med.id) === targetId);
+      const exists = state.items.some(
+        (item) => String(item.id) === String(action.payload.id)
+      );
+
       if (!exists) {
-        state.push({ ...action.payload, medicineId: targetId });
-        try {
-          localStorage.setItem("favorites", JSON.stringify(state));
-        } catch {}
+        state.items.push(action.payload);
       }
     },
+
     removeFavorite: (state, action) => {
-      const targetId = String(action.payload);
-      const updated = state.filter(
-        (med) => String(med.medicineId || med.id) !== targetId && String(med.id) !== targetId
+      state.items = state.items.filter(
+        (item) => String(item.id) !== String(action.payload)
       );
-      try {
-        localStorage.setItem("favorites", JSON.stringify(updated));
-      } catch {}
-      return updated;
+    },
+
+    clearFavorites: (state) => {
+      state.items = [];
     }
   }
 });
 
-export const { setFavorites, addFavorite, removeFavorite } = favoritesSlice.actions;
-export const addFavorites = addFavorite;
-export const removeFavorites = removeFavorite;
+export const {
+  addFavorite,
+  removeFavorite,
+  clearFavorites
+} = favoritesSlice.actions;
 
 export default favoritesSlice.reducer;
