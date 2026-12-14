@@ -3,9 +3,10 @@ import { useNavigate, Link, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
 import { loginUser, isAuthorizedAdmin, PRIMARY_ADMIN_EMAIL } from "../services/authService";
-import { hasBackendConnection, getFavoritesApi, getWishlistApi } from "../services/api";
+import { hasBackendConnection, getFavoritesApi, getWishlistApi, getCartApi } from "../services/api";
 import { setFavorites } from "../features/favoritesSlice";
 import { setWishlist } from "../features/wishlistSlice";
+import { setCart } from "../features/cartSlice";
 
 function Login() {
   const navigate = useNavigate();
@@ -17,14 +18,18 @@ function Login() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function syncCustomerLists() {
-    const token = localStorage.getItem("pharma_access_token");
-    if (!hasBackendConnection() || token === "offline-demo-token") {
+    if (!hasBackendConnection()) {
       return;
     }
     try {
-      const [favs, wish] = await Promise.all([getFavoritesApi(), getWishlistApi()]);
+      const [favs, wish, cartItems] = await Promise.all([
+        getFavoritesApi(),
+        getWishlistApi(),
+        getCartApi(),
+      ]);
       if (Array.isArray(favs)) dispatch(setFavorites(favs));
       if (Array.isArray(wish)) dispatch(setWishlist(wish));
+      if (Array.isArray(cartItems)) dispatch(setCart(cartItems));
     } catch {
       // Non-blocking sync
     }

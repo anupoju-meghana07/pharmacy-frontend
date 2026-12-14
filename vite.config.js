@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-const backendTarget = globalThis.process?.env?.VITE_BACKEND_TARGET || 'http://127.0.0.1:8000';
+const backendTarget = globalThis.process?.env?.VITE_BACKEND_TARGET || 'http://127.0.0.1:3000';
 
 export default defineConfig({
   plugins: [react()],
@@ -12,10 +12,7 @@ export default defineConfig({
       '/api': {
         target: backendTarget,
         changeOrigin: true,
-      },
-      '/db-health': {
-        target: backendTarget,
-        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },
   },

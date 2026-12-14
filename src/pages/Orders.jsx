@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { toast } from "react-toastify";
-import { addToCart } from "../features/cartSlice";
-import { hasBackendConnection, getMyOrdersApi } from "../services/api";
+import { addToCart, setCart } from "../features/cartSlice";
+import { hasBackendConnection, getMyOrdersApi, addToCartApi } from "../services/api";
 
 function Orders() {
   const [orders, setOrders] = useState([]);
@@ -12,33 +12,48 @@ function Orders() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const readLocalOrders = () => {
-      try {
-        const saved = JSON.parse(localStorage.getItem("orders") || "[]");
-        return Array.isArray(saved) ? saved : [];
-      } catch {
-        return [];
-      }
-    };
-
-    const token = localStorage.getItem("pharma_access_token");
-    if (!hasBackendConnection() || token === "offline-demo-token") {
-      setOrders(readLocalOrders());
+    if (!hasBackendConnection()) {
+      setOrders([]);
       setLoading(false);
       return;
     }
 
     setLoading(true);
     getMyOrdersApi()
-      .then((res) => setOrders(Array.isArray(res) ? res : readLocalOrders()))
+      .then((res) => setOrders(Array.isArray(res) ? res : []))
       .catch(() => {
-        setOrders(readLocalOrders());
+        toast.error("Could not load orders from db.json.");
+        setOrders([]);
       })
       .finally(() => setLoading(false));
   }, []);
 
-  const handleReorder = (orderItems) => {
+  const handleReorder = async (orderItems) => {
     if (!orderItems || orderItems.length === 0) return;
+    if (hasBackendConnection()) {
+      try {
+        let updatedCart = [];
+        for (const item of orderItems) {
+          updatedCart = await addToCartApi(
+            {
+              id: item.medicine_id || item.id,
+              name: item.name,
+              brand: item.brand,
+              image: item.image,
+              price: item.price,
+            },
+            item.quantity || 1
+          );
+        }
+        dispatch(setCart(updatedCart));
+        toast.success("All items from this order have been added to your Cart! 🛒");
+        navigate("/cart");
+        return;
+      } catch (err) {
+        toast.error(err.message || "Failed to reorder into db.json.");
+        return;
+      }
+    }
     orderItems.forEach((item) => {
       dispatch(addToCart({
         id: item.medicine_id || item.id,

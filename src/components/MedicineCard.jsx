@@ -3,9 +3,16 @@ import { useDispatch, useSelector } from "react-redux";
 import { toast } from "react-toastify";
 import { addFavorite, removeFavorite, setFavorites } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist, setWishlist } from "../features/wishlistSlice";
-import { addToCart } from "../features/cartSlice";
+import { addToCart, setCart } from "../features/cartSlice";
 import { isAuthorizedAdmin } from "../services/authService";
-import { hasBackendConnection, addFavoriteApi, removeFavoriteApi, addWishlistApi, removeWishlistApi } from "../services/api";
+import {
+  hasBackendConnection,
+  addFavoriteApi,
+  removeFavoriteApi,
+  addWishlistApi,
+  removeWishlistApi,
+  addToCartApi,
+} from "../services/api";
 
 function MedicineCard({ medicine, onDelete }) {
   const dispatch = useDispatch();
@@ -14,22 +21,25 @@ function MedicineCard({ medicine, onDelete }) {
   const favorites = useSelector((state) => state.favorites || []);
   const wishlist = useSelector((state) => state.wishlist || []);
 
-  const isFavorite = favorites.some((item) => String(item.id) === String(medicine.id));
-  const isWishlisted = wishlist.some((item) => String(item.id) === String(medicine.id));
+  const isFavorite = favorites.some(
+    (item) => String(item.medicineId || item.id) === String(medicine.id)
+  );
+  const isWishlisted = wishlist.some(
+    (item) => String(item.medicineId || item.id) === String(medicine.id)
+  );
 
   const user = JSON.parse(localStorage.getItem("user") || "null");
   const token = localStorage.getItem("pharma_access_token");
   const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
-  const canSyncBackend = isLoggedIn && token !== "offline-demo-token" && hasBackendConnection();
   const isAdmin = isLoggedIn && isAuthorizedAdmin(user?.email, user);
   const outOfStock = (medicine.stock ?? 0) <= 0;
 
   async function handleFavoriteToggle() {
-    if (canSyncBackend) {
+    if (hasBackendConnection()) {
       try {
         const updated = isFavorite
           ? await removeFavoriteApi(medicine.id)
-          : await addFavoriteApi(medicine.id);
+          : await addFavoriteApi(medicine);
         dispatch(setFavorites(updated));
         toast[isFavorite ? "info" : "success"](
           isFavorite
@@ -37,8 +47,9 @@ function MedicineCard({ medicine, onDelete }) {
             : `"${medicine.name}" marked as Favorite! ⭐`
         );
         return;
-      } catch {
-        // Fallback to local state if transient error
+      } catch (err) {
+        toast.error(err.message || "Failed to update favorites in db.json.");
+        return;
       }
     }
     if (isFavorite) {
@@ -51,11 +62,11 @@ function MedicineCard({ medicine, onDelete }) {
   }
 
   async function handleWishlistToggle() {
-    if (canSyncBackend) {
+    if (hasBackendConnection()) {
       try {
         const updated = isWishlisted
           ? await removeWishlistApi(medicine.id)
-          : await addWishlistApi(medicine.id);
+          : await addWishlistApi(medicine);
         dispatch(setWishlist(updated));
         toast[isWishlisted ? "info" : "success"](
           isWishlisted
@@ -63,8 +74,9 @@ function MedicineCard({ medicine, onDelete }) {
             : `"${medicine.name}" saved to your Wishlist! ❤️`
         );
         return;
-      } catch {
-        // Fallback
+      } catch (err) {
+        toast.error(err.message || "Failed to update wishlist in db.json.");
+        return;
       }
     }
     if (isWishlisted) {
@@ -76,10 +88,21 @@ function MedicineCard({ medicine, onDelete }) {
     }
   }
 
-  function handleAddToCart() {
+  async function handleAddToCart() {
     if (outOfStock) {
       toast.warning(`"${medicine.name}" is currently out of stock.`);
       return;
+    }
+    if (hasBackendConnection()) {
+      try {
+        const updatedCart = await addToCartApi(medicine, 1);
+        dispatch(setCart(updatedCart));
+        toast.success(`"${medicine.name}" added to your Cart! 🛒`);
+        return;
+      } catch (err) {
+        toast.error(err.message || "Failed to add item to db.json cart.");
+        return;
+      }
     }
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     toast.success(`"${medicine.name}" added to your Cart! 🛒`);

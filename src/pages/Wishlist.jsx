@@ -3,8 +3,13 @@ import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { removeWishlist, setWishlist } from "../features/wishlistSlice";
-import { addToCart } from "../features/cartSlice";
-import { hasBackendConnection, getWishlistApi, removeWishlistApi } from "../services/api";
+import { addToCart, setCart } from "../features/cartSlice";
+import {
+  hasBackendConnection,
+  getWishlistApi,
+  removeWishlistApi,
+  addToCartApi,
+} from "../services/api";
 
 function Wishlist() {
   const dispatch = useDispatch();
@@ -12,34 +17,41 @@ function Wishlist() {
   const wishlist = useSelector((state) => state.wishlist || []);
   const token = localStorage.getItem("pharma_access_token");
   const isLoggedIn = !!token && localStorage.getItem("isLoggedIn") === "true";
-  const canSyncBackend = isLoggedIn && token !== "offline-demo-token" && hasBackendConnection();
 
   useEffect(() => {
-    if (canSyncBackend) {
+    if (hasBackendConnection()) {
       getWishlistApi()
         .then((res) => {
           if (Array.isArray(res)) dispatch(setWishlist(res));
         })
         .catch(() => {});
     }
-  }, [canSyncBackend, dispatch]);
+  }, [dispatch, isLoggedIn]);
 
   const handleMoveToCart = async (medicine) => {
     if ((medicine.stock ?? 0) <= 0) {
       toast.warning(`"${medicine.name}" is currently out of stock.`);
       return;
     }
-    dispatch(addToCart({ ...medicine, quantity: 1 }));
-    if (canSyncBackend) {
+    const medId = medicine.medicineId || medicine.id;
+    const normalizedMed = { ...medicine, id: medId };
+
+    if (hasBackendConnection()) {
       try {
-        const updated = await removeWishlistApi(medicine.id);
-        dispatch(setWishlist(updated));
-      } catch {
-        dispatch(removeWishlist(medicine.id));
+        const updatedCart = await addToCartApi(normalizedMed, 1);
+        dispatch(setCart(updatedCart));
+        const updatedWishlist = await removeWishlistApi(medId);
+        dispatch(setWishlist(updatedWishlist));
+        toast.success(`Moved "${medicine.name}" to your Cart! 🛒`);
+        return;
+      } catch (err) {
+        toast.error(err.message || "Failed to update cart/wishlist in db.json.");
+        return;
       }
-    } else {
-      dispatch(removeWishlist(medicine.id));
     }
+
+    dispatch(addToCart({ ...normalizedMed, quantity: 1 }));
+    dispatch(removeWishlist(medId));
     toast.success(`Moved "${medicine.name}" to your Cart! 🛒`);
   };
 
@@ -53,19 +65,25 @@ function Wishlist() {
       navigate("/login", { state: { from: "/checkout" } });
       return;
     }
-    navigate("/checkout", { state: { directItem: { ...medicine, quantity: 1 } } });
+    navigate("/checkout", {
+      state: { directItem: { ...medicine, id: medicine.medicineId || medicine.id, quantity: 1 } }
+    });
   };
 
   const handleRemove = async (medicine) => {
-    if (canSyncBackend) {
+    const medId = medicine.medicineId || medicine.id;
+    if (hasBackendConnection()) {
       try {
-        const updated = await removeWishlistApi(medicine.id);
+        const updated = await removeWishlistApi(medId);
         dispatch(setWishlist(updated));
         toast.info(`"${medicine.name}" removed from Wishlist`);
         return;
-      } catch {}
+      } catch (err) {
+        toast.error(err.message || "Failed to remove wishlist item from db.json.");
+        return;
+      }
     }
-    dispatch(removeWishlist(medicine.id));
+    dispatch(removeWishlist(medId));
     toast.info(`"${medicine.name}" removed from Wishlist`);
   };
 
@@ -101,12 +119,13 @@ function Wishlist() {
       ) : (
         <div className="wishlist-items-grid">
           {wishlist.map((medicine) => {
+            const medId = medicine.medicineId || medicine.id;
             const originalPrice = medicine.originalPrice || Math.round((medicine.price || 100) * 1.25);
 
             return (
               <div key={medicine.id} className="wishlist-card-enhanced">
                 <div className="wishlist-media-box">
-                  <Link to={`/medicines/${medicine.id}`}>
+                  <Link to={`/medicines/${medId}`}>
                     <img
                       src={medicine.image}
                       alt={medicine.name}
@@ -128,7 +147,7 @@ function Wishlist() {
                 <div className="wishlist-card-body">
                   <span className="card-brand-tag">{medicine.brand}</span>
                   <h3 className="wishlist-card-title">
-                    <Link to={`/medicines/${medicine.id}`}>{medicine.name}</Link>
+                    <Link to={`/medicines/${medId}`}>{medicine.name}</Link>
                   </h3>
                   <p className="wishlist-category-text">{medicine.category}</p>
 

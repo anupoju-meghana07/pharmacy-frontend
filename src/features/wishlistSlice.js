@@ -21,16 +21,20 @@ const wishlistSlice = createSlice({
       return next;
     },
     addWishlist: (state, action) => {
-      const exists = state.find((med) => String(med.id) === String(action.payload.id));
+      const targetId = String(action.payload.medicineId || action.payload.id);
+      const exists = state.find((med) => String(med.medicineId || med.id) === targetId);
       if (!exists) {
-        state.push(action.payload);
+        state.push({ ...action.payload, medicineId: targetId });
         try {
           localStorage.setItem("wishlist", JSON.stringify(state));
         } catch {}
       }
     },
     removeWishlist: (state, action) => {
-      const updated = state.filter((med) => String(med.id) !== String(action.payload));
+      const targetId = String(action.payload);
+      const updated = state.filter(
+        (med) => String(med.medicineId || med.id) !== targetId && String(med.id) !== targetId
+      );
       try {
         localStorage.setItem("wishlist", JSON.stringify(updated));
       } catch {}

@@ -4,6 +4,7 @@ import { useDispatch } from "react-redux";
 import { logoutUser } from "../services/authService";
 import { setFavorites } from "../features/favoritesSlice";
 import { setWishlist } from "../features/wishlistSlice";
+import { clearCart } from "../features/cartSlice";
 
 function Logout() {
   const navigate = useNavigate();
@@ -14,6 +15,7 @@ function Logout() {
       await logoutUser();
       dispatch(setFavorites([]));
       dispatch(setWishlist([]));
+      dispatch(clearCart());
       navigate("/login");
     }
     performLogout();

@@ -1,21 +1,24 @@
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchAllMedicines, initMedicines } from "../services/medicineService";
+import { hasBackendConnection } from "../services/api";
 import MedicineCard from "../components/MedicineCard.jsx";
 
 function Home() {
   const navigate = useNavigate();
-  const [featuredMedicines, setFeaturedMedicines] = useState(() => initMedicines().slice(0, 4));
+  const [featuredMedicines, setFeaturedMedicines] = useState(() =>
+    hasBackendConnection() ? [] : initMedicines().slice(0, 4)
+  );
 
   useEffect(() => {
     async function loadMedicines() {
       try {
         const data = await fetchAllMedicines();
-        if (Array.isArray(data) && data.length > 0) {
+        if (Array.isArray(data)) {
           setFeaturedMedicines(data.slice(0, 4));
         }
       } catch (error) {
-        console.error("Could not load featured medicines for home page:", error);
+        console.error("Could not load featured medicines from db.json:", error);
       }
     }
     loadMedicines();

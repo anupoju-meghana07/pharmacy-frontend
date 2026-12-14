@@ -38,7 +38,7 @@ function Register() {
         password: user.password
       });
 
-      toast.success("Registration Successful! 🎉 Customer account created in database. Please log in.");
+      toast.success("Registration Successful! 🎉 Account saved in db.json. Please log in.");
       navigate("/login");
     } catch (error) {
       toast.error(error.message || "Registration failed. Please try again.");
@@ -102,7 +102,7 @@ function Register() {
         </p>
 
         <div style={{ marginTop: "16px", padding: "10px 14px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0", fontSize: "12px", color: "#64748b" }}>
-          ℹ️ All new accounts are securely stored in MySQL as Customer accounts with full shopping, wishlist, favorites, and order tracking access. Admin Panel access is exclusively restricted to the store administrator.
+          ℹ️ All new accounts are securely stored in db.json as Customer accounts with full shopping, wishlist, favorites, and order tracking access. Admin Panel access is exclusively restricted to the store administrator.
         </div>
       </div>
     </div>

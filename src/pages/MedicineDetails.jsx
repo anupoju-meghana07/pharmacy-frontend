@@ -5,19 +5,28 @@ import { toast } from "react-toastify";
 import { fetchMedicineById, initMedicines } from "../services/medicineService";
 import { addFavorite, removeFavorite, setFavorites } from "../features/favoritesSlice";
 import { addWishlist, removeWishlist, setWishlist } from "../features/wishlistSlice";
-import { addToCart } from "../features/cartSlice";
+import { addToCart, setCart } from "../features/cartSlice";
 import { isAuthorizedAdmin } from "../services/authService";
-import { hasBackendConnection, addFavoriteApi, removeFavoriteApi, addWishlistApi, removeWishlistApi } from "../services/api";
+import {
+  hasBackendConnection,
+  addFavoriteApi,
+  removeFavoriteApi,
+  addWishlistApi,
+  removeWishlistApi,
+  addToCartApi,
+} from "../services/api";
 
 function MedicineDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [medicine, setMedicine] = useState(() => {
+    if (hasBackendConnection()) return null;
     const all = initMedicines();
     return all.find((m) => String(m.id) === String(id)) || null;
   });
   const [loading, setLoading] = useState(() => {
+    if (hasBackendConnection()) return true;
     const all = initMedicines();
     return !all.some((m) => String(m.id) === String(id));
   });
@@ -25,8 +34,12 @@ function MedicineDetails() {
   const favorites = useSelector((state) => state.favorites || []);
   const wishlist = useSelector((state) => state.wishlist || []);
 
-  const isFavorite = medicine ? favorites.some((item) => String(item.id) === String(medicine.id)) : false;
-  const isWishlisted = medicine ? wishlist.some((item) => String(item.id) === String(medicine.id)) : false;
+  const isFavorite = medicine
+    ? favorites.some((item) => String(item.medicineId || item.id) === String(medicine.id))
+    : false;
+  const isWishlisted = medicine
+    ? wishlist.some((item) => String(item.medicineId || item.id) === String(medicine.id))
+    : false;
 
   const user = JSON.parse(localStorage.getItem("user") || "null");
   const isLoggedIn = !!localStorage.getItem("pharma_access_token") && localStorage.getItem("isLoggedIn") === "true";
@@ -34,13 +47,17 @@ function MedicineDetails() {
 
   useEffect(() => {
     async function loadDetail() {
+      setLoading(true);
       try {
         const data = await fetchMedicineById(id);
         if (data && typeof data === "object" && !Array.isArray(data)) {
           setMedicine(data);
+        } else {
+          setMedicine(null);
         }
       } catch (error) {
         console.error(error);
+        setMedicine(null);
       } finally {
         setLoading(false);
       }
@@ -50,8 +67,19 @@ function MedicineDetails() {
 
   const outOfStock = (medicine?.stock ?? 0) <= 0;
 
-  const handleAddToCart = () => {
+  const handleAddToCart = async () => {
     if (!medicine || outOfStock) return;
+    if (hasBackendConnection()) {
+      try {
+        const updated = await addToCartApi(medicine, 1);
+        dispatch(setCart(updated));
+        toast.success(`"${medicine.name}" added to your Cart! 🛒`);
+        return;
+      } catch (err) {
+        toast.error(err.message || "Failed to save cart item to db.json.");
+        return;
+      }
+    }
     dispatch(addToCart({ ...medicine, quantity: 1 }));
     toast.success(`"${medicine.name}" added to your Cart! 🛒`);
   };
@@ -68,17 +96,20 @@ function MedicineDetails() {
 
   const handleWishlistToggle = async () => {
     if (!medicine) return;
-    if (isLoggedIn && hasBackendConnection()) {
+    if (hasBackendConnection()) {
       try {
         const updated = isWishlisted
           ? await removeWishlistApi(medicine.id)
-          : await addWishlistApi(medicine.id);
+          : await addWishlistApi(medicine);
         dispatch(setWishlist(updated));
         toast[isWishlisted ? "info" : "success"](
           isWishlisted ? `"${medicine.name}" removed from Wishlist` : `"${medicine.name}" saved to Wishlist! ❤️`
         );
         return;
-      } catch {}
+      } catch (err) {
+        toast.error(err.message || "Failed to update wishlist in db.json.");
+        return;
+      }
     }
     if (isWishlisted) {
       dispatch(removeWishlist(medicine.id));
@@ -91,17 +122,20 @@ function MedicineDetails() {
 
   const handleFavoriteToggle = async () => {
     if (!medicine) return;
-    if (isLoggedIn && hasBackendConnection()) {
+    if (hasBackendConnection()) {
       try {
         const updated = isFavorite
           ? await removeFavoriteApi(medicine.id)
-          : await addFavoriteApi(medicine.id);
+          : await addFavoriteApi(medicine);
         dispatch(setFavorites(updated));
         toast[isFavorite ? "info" : "success"](
           isFavorite ? `"${medicine.name}" removed from Favorites` : `"${medicine.name}" saved to Favorites! ⭐`
         );
         return;
-      } catch {}
+      } catch (err) {
+        toast.error(err.message || "Failed to update favorites in db.json.");
+        return;
+      }
     }
     if (isFavorite) {
       dispatch(removeFavorite(medicine.id));

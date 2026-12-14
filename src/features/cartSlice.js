@@ -13,15 +13,29 @@ const cartSlice = createSlice({
   name: "cart",
   initialState: loadCart(),
   reducers: {
+    setCart: (state, action) => {
+      const next = Array.isArray(action.payload) ? action.payload : [];
+      try {
+        localStorage.setItem("cart", JSON.stringify(next));
+      } catch (e) {
+        console.error(e);
+      }
+      return next;
+    },
+
     addToCart: (state, action) => {
-      const { id, quantity = 1 } = action.payload;
-      const existingItem = state.find((item) => String(item.id) === String(id));
+      const { id, medicineId, quantity = 1 } = action.payload;
+      const targetId = String(medicineId || id);
+      const existingItem = state.find(
+        (item) => String(item.medicineId || item.id) === targetId
+      );
 
       if (existingItem) {
         existingItem.quantity = (existingItem.quantity || 1) + quantity;
       } else {
         state.push({
           ...action.payload,
+          medicineId: targetId,
           quantity: quantity > 0 ? quantity : 1
         });
       }
@@ -33,7 +47,10 @@ const cartSlice = createSlice({
     },
 
     removeFromCart: (state, action) => {
-      const updated = state.filter((item) => String(item.id) !== String(action.payload));
+      const targetId = String(action.payload);
+      const updated = state.filter(
+        (item) => String(item.medicineId || item.id) !== targetId && String(item.id) !== targetId
+      );
       try {
         localStorage.setItem("cart", JSON.stringify(updated));
       } catch (e) {
@@ -44,11 +61,16 @@ const cartSlice = createSlice({
 
     updateQuantity: (state, action) => {
       const { id, quantity } = action.payload;
-      const existingItem = state.find((item) => String(item.id) === String(id));
+      const targetId = String(id);
+      const existingItem = state.find(
+        (item) => String(item.medicineId || item.id) === targetId || String(item.id) === targetId
+      );
 
       if (existingItem) {
         if (quantity <= 0) {
-          const updated = state.filter((item) => String(item.id) !== String(id));
+          const updated = state.filter(
+            (item) => String(item.medicineId || item.id) !== targetId && String(item.id) !== targetId
+          );
           try {
             localStorage.setItem("cart", JSON.stringify(updated));
           } catch (e) {
@@ -76,5 +98,5 @@ const cartSlice = createSlice({
   }
 });
 
-export const { addToCart, removeFromCart, updateQuantity, clearCart } = cartSlice.actions;
+export const { setCart, addToCart, removeFromCart, updateQuantity, clearCart } = cartSlice.actions;
 export default cartSlice.reducer;

@@ -7,9 +7,10 @@ import Navbar from "./components/Navbar";
 import AppRoutes from "./routes/AppRoutes";
 import { ToastProvider } from "./context/ToastContext";
 import { verifyActiveSession } from "./services/authService";
-import { hasBackendConnection, getFavoritesApi, getWishlistApi } from "./services/api";
+import { hasBackendConnection, getFavoritesApi, getWishlistApi, getCartApi } from "./services/api";
 import { setFavorites } from "./features/favoritesSlice";
 import { setWishlist } from "./features/wishlistSlice";
+import { setCart } from "./features/cartSlice";
 
 function App() {
   const location = useLocation();
@@ -17,20 +18,30 @@ function App() {
   const isAdminRoute = location.pathname.startsWith("/admin");
 
   useEffect(() => {
-    async function initSession() {
-      const user = await verifyActiveSession();
-      const token = localStorage.getItem("pharma_access_token");
-      if (user && token !== "offline-demo-token" && hasBackendConnection()) {
-        try {
-          const [favs, wish] = await Promise.all([getFavoritesApi(), getWishlistApi()]);
-          if (Array.isArray(favs)) dispatch(setFavorites(favs));
-          if (Array.isArray(wish)) dispatch(setWishlist(wish));
-        } catch {
-          // ignore
-        }
+    async function syncDbCollections() {
+      if (!hasBackendConnection()) return;
+      try {
+        const [favs, wish, cartItems] = await Promise.all([
+          getFavoritesApi(),
+          getWishlistApi(),
+          getCartApi(),
+        ]);
+        if (Array.isArray(favs)) dispatch(setFavorites(favs));
+        if (Array.isArray(wish)) dispatch(setWishlist(wish));
+        if (Array.isArray(cartItems)) dispatch(setCart(cartItems));
+      } catch {
+        // Ignore if db.json server is offline during startup
       }
     }
+
+    async function initSession() {
+      await verifyActiveSession();
+      await syncDbCollections();
+    }
+
     initSession();
+    window.addEventListener("authChange", syncDbCollections);
+    return () => window.removeEventListener("authChange", syncDbCollections);
   }, [dispatch]);
 
   return (

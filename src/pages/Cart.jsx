@@ -1,13 +1,78 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { removeFromCart, updateQuantity, clearCart } from "../features/cartSlice";
+import { removeFromCart, updateQuantity, clearCart, setCart } from "../features/cartSlice";
+import {
+  hasBackendConnection,
+  getCartApi,
+  updateCartQtyApi,
+  removeFromCartApi,
+  clearCartApi,
+} from "../services/api";
 
 function Cart() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const cart = useSelector((state) => state.cart || []);
+
+  useEffect(() => {
+    if (hasBackendConnection()) {
+      getCartApi()
+        .then((items) => {
+          if (Array.isArray(items)) dispatch(setCart(items));
+        })
+        .catch(() => {});
+    }
+  }, [dispatch]);
+
+  const handleQtyChange = async (medId, nextQty) => {
+    if (hasBackendConnection()) {
+      try {
+        const updated = await updateCartQtyApi(medId, nextQty);
+        dispatch(setCart(updated));
+        return;
+      } catch (err) {
+        toast.error(err.message || "Failed to update quantity in db.json.");
+        return;
+      }
+    }
+    dispatch(updateQuantity({ id: medId, quantity: nextQty }));
+  };
+
+  const handleRemoveItem = async (item) => {
+    const medId = item.medicineId || item.id;
+    if (hasBackendConnection()) {
+      try {
+        const updated = await removeFromCartApi(medId);
+        dispatch(setCart(updated));
+        toast.info(`Removed "${item.name}" from cart`);
+        return;
+      } catch (err) {
+        toast.error(err.message || "Failed to remove item from db.json.");
+        return;
+      }
+    }
+    dispatch(removeFromCart(medId));
+    toast.info(`Removed "${item.name}" from cart`);
+  };
+
+  const handleClearCart = async () => {
+    if (!window.confirm("Are you sure you want to clear your cart?")) return;
+    if (hasBackendConnection()) {
+      try {
+        await clearCartApi();
+        dispatch(clearCart());
+        toast.info("Cart has been cleared.");
+        return;
+      } catch (err) {
+        toast.error(err.message || "Failed to clear cart in db.json.");
+        return;
+      }
+    }
+    dispatch(clearCart());
+    toast.info("Cart has been cleared.");
+  };
 
   const [couponCode, setCouponCode] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState("");
@@ -78,12 +143,7 @@ function Cart() {
               <button
                 type="button"
                 className="clear-cart-link"
-                onClick={() => {
-                  if (window.confirm("Are you sure you want to clear your cart?")) {
-                    dispatch(clearCart());
-                    toast.info("Cart has been cleared.");
-                  }
-                }}
+                onClick={handleClearCart}
               >
                 Clear Cart
               </button>
@@ -91,6 +151,7 @@ function Cart() {
 
             <div className="cart-list">
               {cart.map((item) => {
+                const medId = item.medicineId || item.id;
                 const qty = item.quantity || 1;
                 const itemTotal = (item.price || 0) * qty;
 
@@ -107,7 +168,7 @@ function Cart() {
 
                     <div className="cart-item-details">
                       <h3>
-                        <Link to={`/medicines/${item.id}`}>{item.name}</Link>
+                        <Link to={`/medicines/${medId}`}>{item.name}</Link>
                       </h3>
                       <p className="cart-item-meta">
                         <span><strong>Brand:</strong> {item.brand}</span>
@@ -121,9 +182,7 @@ function Cart() {
                           <button
                             type="button"
                             className="qty-btn"
-                            onClick={() =>
-                              dispatch(updateQuantity({ id: item.id, quantity: qty - 1 }))
-                            }
+                            onClick={() => handleQtyChange(medId, qty - 1)}
                           >
                             -
                           </button>
@@ -131,9 +190,7 @@ function Cart() {
                           <button
                             type="button"
                             className="qty-btn"
-                            onClick={() =>
-                              dispatch(updateQuantity({ id: item.id, quantity: qty + 1 }))
-                            }
+                            onClick={() => handleQtyChange(medId, qty + 1)}
                           >
                             +
                           </button>
@@ -146,10 +203,7 @@ function Cart() {
                       <button
                         type="button"
                         className="cart-remove-btn"
-                        onClick={() => {
-                          dispatch(removeFromCart(item.id));
-                          toast.info(`Removed "${item.name}" from cart`);
-                        }}
+                        onClick={() => handleRemoveItem(item)}
                       >
                         Remove
                       </button>

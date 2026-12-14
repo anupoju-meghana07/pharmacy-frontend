@@ -10,26 +10,15 @@ function OrderSuccess() {
   const [loading, setLoading] = useState(!location.state?.order);
 
   useEffect(() => {
-    const findLocalOrder = () => {
-      try {
-        const saved = JSON.parse(localStorage.getItem("orders") || "[]");
-        return Array.isArray(saved) ? saved.find((o) => String(o.orderId) === String(orderId)) || null : null;
-      } catch {
-        return null;
-      }
-    };
-
     if (!order && orderId) {
-      const token = localStorage.getItem("pharma_access_token");
-      if (!hasBackendConnection() || token === "offline-demo-token") {
-        setOrder(findLocalOrder());
+      if (!hasBackendConnection()) {
         setLoading(false);
         return;
       }
       setLoading(true);
       getOrderReceiptApi(orderId)
         .then((res) => setOrder(res))
-        .catch(() => setOrder(findLocalOrder()))
+        .catch(() => setOrder(null))
         .finally(() => setLoading(false));
     }
   }, [order, orderId]);

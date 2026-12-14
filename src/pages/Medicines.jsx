@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { fetchAllMedicines, removeMedicine, initMedicines } from "../services/medicineService";
+import { hasBackendConnection } from "../services/api";
 import MedicineCard from "../components/MedicineCard";
 import { Link, useSearchParams } from "react-router-dom";
 import { isAuthorizedAdmin } from "../services/authService";
 
 function Medicines() {
   const [searchParams] = useSearchParams();
-  const [medicines, setMedicines] = useState(() => initMedicines());
-  const [loading, setLoading] = useState(false);
+  const [medicines, setMedicines] = useState(() =>
+    hasBackendConnection() ? [] : initMedicines()
+  );
+  const [loading, setLoading] = useState(() => hasBackendConnection());
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(searchParams.get("category") || "All");
   const [priceRange, setPriceRange] = useState("All");
@@ -18,13 +21,13 @@ function Medicines() {
   const isAdmin = isAuthorizedAdmin(user?.email, user);
 
   async function getMedicinesList() {
+    if (hasBackendConnection()) setLoading(true);
     try {
       const data = await fetchAllMedicines();
-      if (Array.isArray(data) && data.length > 0) {
-        setMedicines(data);
-      }
+      setMedicines(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error(error);
+      toast.error("Failed to fetch medicines from db.json. Run 'npm run server'.");
     } finally {
       setLoading(false);
     }
