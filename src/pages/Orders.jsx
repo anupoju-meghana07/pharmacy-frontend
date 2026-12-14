@@ -13,7 +13,12 @@ function Orders() {
 
   useEffect(() => {
     if (!hasBackendConnection()) {
-      setOrders([]);
+      try {
+        const saved = JSON.parse(localStorage.getItem("orders") || "[]");
+        setOrders(Array.isArray(saved) ? saved : []);
+      } catch {
+        setOrders([]);
+      }
       setLoading(false);
       return;
     }

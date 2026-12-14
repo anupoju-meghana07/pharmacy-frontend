@@ -5,6 +5,36 @@ import { toast } from "react-toastify";
 import { clearCart } from "../features/cartSlice";
 import { hasBackendConnection, placeOnlineOrderApi, clearCartApi } from "../services/api";
 
+function buildStaticOrderRecord({ itemsToOrder, address, paymentLabel, couponCode, subtotal, discount, shipping, totalAmount }) {
+  const orderId = `PH-${Date.now().toString().slice(-9)}`;
+  const now = new Date();
+  const delivery = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+  return {
+    id: orderId,
+    orderId,
+    orderDate: now.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+    estimatedDelivery: delivery.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+    status: "Confirmed",
+    shippingAddress: address,
+    paymentMethod: paymentLabel,
+    couponCode: couponCode.trim().toUpperCase() || null,
+    subtotal,
+    discount,
+    shipping,
+    totalAmount,
+    items: itemsToOrder.map((item) => ({
+      id: item.medicineId || item.id,
+      medicine_id: item.medicineId || item.id,
+      name: item.name,
+      brand: item.brand,
+      image: item.image,
+      price: Number(item.price) || 0,
+      quantity: Number(item.quantity || 1),
+      total_price: (Number(item.price) || 0) * Number(item.quantity || 1),
+    })),
+  };
+}
+
 function Checkout() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -130,40 +160,55 @@ function Checkout() {
 
     try {
       setIsProcessing(true);
-      if (!hasBackendConnection()) {
-        toast.error("Database API server is not configured (set VITE_API_URL or run 'npm run server').");
-        return;
+
+      let orderResult;
+      if (hasBackendConnection()) {
+        setProcessingStep("Saving prescription order to db.json & updating stock...");
+        const payload = {
+          items: itemsToOrder.map((item) => ({
+            medicine_id: String(item.medicineId || item.id),
+            name: item.name,
+            brand: item.brand,
+            image: item.image,
+            price: Number(item.price) || 0,
+            quantity: Number(item.quantity || 1),
+          })),
+          shippingAddress: address,
+          paymentMethod,
+          paymentLabel,
+          couponCode: couponCode.trim().toUpperCase() || null,
+          subtotal,
+          discount,
+          shipping,
+          totalAmount,
+        };
+
+        orderResult = await placeOnlineOrderApi(payload);
+        if (!directItem) {
+          await clearCartApi();
+          dispatch(clearCart());
+        }
+        toast.success("Order placed & saved to db.json successfully! 🚚💊");
+      } else {
+        setProcessingStep("Confirming prescription order & generating invoice...");
+        orderResult = buildStaticOrderRecord({
+          itemsToOrder,
+          address,
+          paymentLabel,
+          couponCode,
+          subtotal,
+          discount,
+          shipping,
+          totalAmount,
+        });
+        const existing = JSON.parse(localStorage.getItem("orders") || "[]");
+        localStorage.setItem("orders", JSON.stringify([orderResult, ...(Array.isArray(existing) ? existing : [])]));
+        if (!directItem) {
+          dispatch(clearCart());
+        }
+        toast.success("Order placed successfully! 🚚💊");
       }
 
-      setProcessingStep("Saving prescription order to db.json & updating stock...");
-
-      const payload = {
-        items: itemsToOrder.map((item) => ({
-          medicine_id: String(item.medicineId || item.id),
-          name: item.name,
-          brand: item.brand,
-          image: item.image,
-          price: Number(item.price) || 0,
-          quantity: Number(item.quantity || 1),
-        })),
-        shippingAddress: address,
-        paymentMethod,
-        paymentLabel,
-        couponCode: couponCode.trim().toUpperCase() || null,
-        subtotal,
-        discount,
-        shipping,
-        totalAmount,
-      };
-
-      const orderResult = await placeOnlineOrderApi(payload);
-
-      if (!directItem) {
-        await clearCartApi();
-        dispatch(clearCart());
-      }
-
-      toast.success("Order placed & saved to db.json successfully! 🚚💊");
       navigate(`/order-success/${orderResult.orderId}`, {
         state: { order: orderResult }
       });

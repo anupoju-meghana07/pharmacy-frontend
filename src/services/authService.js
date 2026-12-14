@@ -8,6 +8,16 @@ import {
 
 // Exclusive Sole Administrator Account
 export const PRIMARY_ADMIN_EMAIL = "anupojumeghana07@gmail.com";
+const STATIC_USERS_KEY = "pharma_static_preview_users";
+
+function getStaticPreviewUsers() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STATIC_USERS_KEY) || "[]");
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
 
 export function isAuthorizedAdmin(email, userObj = null) {
   if (!email) return false;
@@ -70,31 +80,73 @@ function extractErrorMessage(err, fallback) {
 }
 
 export async function registerUser({ name, email, password }) {
-  if (!hasBackendConnection()) {
-    throw new Error("Database API server is not configured (set VITE_API_URL or run 'npm run server' locally).");
+  // On localhost or when VITE_API_URL is set, ALWAYS store in db.json via API
+  if (hasBackendConnection()) {
+    try {
+      const data = await registerApi({ name: name.trim(), email: email.trim(), password });
+      return data.user;
+    } catch (err) {
+      throw new Error(extractErrorMessage(err, "Registration failed."), { cause: err });
+    }
   }
-  try {
-    const data = await registerApi({ name: name.trim(), email: email.trim(), password });
-    return data.user;
-  } catch (err) {
-    throw new Error(extractErrorMessage(err, "Registration failed."), { cause: err });
+
+  // Static hosting preview fallback (only when no remote API URL is configured)
+  const cleanEmail = email.trim().toLowerCase();
+  if (cleanEmail === "user@pharma.com") {
+    throw new Error("Demo customer account already exists. Please use Log In.");
   }
+  const users = getStaticPreviewUsers();
+  if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
+    throw new Error("This email is already registered. Please log in.");
+  }
+  const newUser = {
+    id: String(Date.now()),
+    name: name.trim(),
+    email: cleanEmail,
+    password,
+    role: "customer",
+  };
+  users.push(newUser);
+  localStorage.setItem(STATIC_USERS_KEY, JSON.stringify(users));
+  return { id: newUser.id, name: newUser.name, email: newUser.email, role: "customer" };
 }
 
 export async function loginUser(email, password) {
-  if (!hasBackendConnection()) {
-    throw new Error("Database API server is not configured (set VITE_API_URL or run 'npm run server' locally).");
-  }
-  try {
-    const data = await loginApi(email.trim(), password);
-    return persistSession(data.access_token, data.user);
-  } catch (err) {
-    const status = err.response?.status;
-    if (status === 401 || status === 403) {
-      return null;
+  // On localhost or when VITE_API_URL is set, ALWAYS authenticate against db.json via API
+  if (hasBackendConnection()) {
+    try {
+      const data = await loginApi(email.trim(), password);
+      return persistSession(data.access_token, data.user);
+    } catch (err) {
+      const status = err.response?.status;
+      if (status === 401 || status === 403) {
+        return null;
+      }
+      throw new Error(extractErrorMessage(err, "Unable to connect to db.json server."), { cause: err });
     }
-    throw new Error(extractErrorMessage(err, "Unable to connect to db.json server."), { cause: err });
   }
+
+  // Static hosting preview fallback (only when no remote API URL is configured)
+  const cleanEmail = email.trim().toLowerCase();
+  if (cleanEmail === "user@pharma.com" && password === "user123") {
+    return persistSession("static-preview-token", {
+      id: "2",
+      name: "Demo Customer",
+      email: "user@pharma.com",
+      role: "customer",
+    });
+  }
+  const users = getStaticPreviewUsers();
+  const match = users.find((u) => u.email.toLowerCase() === cleanEmail && u.password === password);
+  if (!match) {
+    return null;
+  }
+  return persistSession("static-preview-token", {
+    id: match.id,
+    name: match.name,
+    email: match.email,
+    role: "customer",
+  });
 }
 
 export async function verifyActiveSession() {

@@ -12,6 +12,15 @@ function OrderSuccess() {
   useEffect(() => {
     if (!order && orderId) {
       if (!hasBackendConnection()) {
+        try {
+          const saved = JSON.parse(localStorage.getItem("orders") || "[]");
+          const found = Array.isArray(saved)
+            ? saved.find((o) => String(o.orderId) === String(orderId)) || null
+            : null;
+          setOrder(found);
+        } catch {
+          setOrder(null);
+        }
         setLoading(false);
         return;
       }

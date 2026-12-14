@@ -18,6 +18,10 @@ function App() {
   const isAdminRoute = location.pathname.startsWith("/admin");
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [location.pathname]);
+
+  useEffect(() => {
     async function syncDbCollections() {
       if (!hasBackendConnection()) return;
       try {
