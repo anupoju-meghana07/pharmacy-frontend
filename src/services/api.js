@@ -5,8 +5,14 @@ const isLocalhost =
   (window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1");
 
+const isRenderHost =
+  typeof window !== "undefined" &&
+  window.location.hostname.endsWith(".onrender.com");
+
 const ENV_API_URL = (import.meta.env.VITE_API_URL || "").trim();
-const API_BASE_URL = ENV_API_URL || (isLocalhost ? "http://localhost:3000" : "");
+const API_BASE_URL =
+  ENV_API_URL ||
+  (isLocalhost ? "http://localhost:3000" : isRenderHost ? "/api" : "");
 
 export const hasBackendConnection = () => Boolean(API_BASE_URL);
 
